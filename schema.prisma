@@ -21,6 +21,8 @@ model Colaborador {
   dataNascimento DateTime?
   ativo          Boolean   @default(true)
   senhaHash     String
+  ultimoAcesso  DateTime?
+  totalAcessos  Int      @default(0)
   createdAt     DateTime @default(now())
   solicitacoes  Solicitacao[]
   comunicados   Comunicado[]

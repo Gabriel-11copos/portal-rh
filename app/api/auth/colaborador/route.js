@@ -20,6 +20,11 @@ async function POST(req) {
     return Response.json({ erro: 'Acesso desativado. Procure o GGC.' }, { status: 403 });
   }
 
+  // registra o acesso (para os relatórios do GGC)
+  try {
+    await prisma.colaborador.update({ where: { id: colaborador.id }, data: { ultimoAcesso: new Date(), totalAcessos: { increment: 1 } } });
+  } catch { /* não bloqueia o login se o registro falhar */ }
+
   criarSessaoColaborador(colaborador);
   return Response.json({ ok: true });
 }
