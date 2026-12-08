@@ -43,7 +43,7 @@ async function POST(req) {
       `Comunicado do GGC: ${assunto}`,
       `<p>Olá ${colaborador.nome},</p><p>${texto}</p><p>Acesse o portal para ver os detalhes.</p>`
     );
-    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto, link: linkLimpo } });
+    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto, link: linkLimpo, corpo: linkLimpo ? texto : null } });
   }
   // WhatsApp: um aviso curto para cada destinatário (o que não couber agora fica na fila e sai em seguida)
   await notificarLote(prisma, avisosWhatsapp);
