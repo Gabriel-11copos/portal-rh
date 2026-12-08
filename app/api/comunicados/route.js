@@ -9,7 +9,8 @@ async function POST(req) {
   const sessao = getSessaoRH();
   if (!sessao) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
 
-  const { colaboradorIds, assunto, texto, anexos } = await req.json();
+  const { colaboradorIds, assunto, texto, anexos, link } = await req.json();
+  const linkLimpo = link && /^https?:\/\//.test(String(link).trim()) ? String(link).trim() : null;
 
   if (!colaboradorIds?.length) {
     return Response.json({ erro: 'Selecione pelo menos um colaborador.' }, { status: 400 });
@@ -26,6 +27,7 @@ async function POST(req) {
         colaboradorId: colaborador.id,
         assunto,
         texto,
+        link: linkLimpo,
         anexos: {
           create: (anexos || []).map((a) => ({
             linkDrive: a.link,
@@ -41,7 +43,7 @@ async function POST(req) {
       `Comunicado do GGC: ${assunto}`,
       `<p>Olá ${colaborador.nome},</p><p>${texto}</p><p>Acesse o portal para ver os detalhes.</p>`
     );
-    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto } });
+    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto, link: linkLimpo } });
   }
   // WhatsApp: um aviso curto para cada destinatário (o que não couber agora fica na fila e sai em seguida)
   await notificarLote(prisma, avisosWhatsapp);

@@ -12,6 +12,7 @@ export default function EnviarComunicado() {
   const [selecionados, setSelecionados] = useState(new Set());
   const [assunto, setAssunto] = useState('');
   const [texto, setTexto] = useState('');
+  const [link, setLink] = useState('');
   const [anexos, setAnexos] = useState([]);
   const [enviado, setEnviado] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -62,7 +63,7 @@ export default function EnviarComunicado() {
     const res = await fetch('/api/comunicados', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ colaboradorIds: [...selecionados], assunto, texto, anexos }),
+      body: JSON.stringify({ colaboradorIds: [...selecionados], assunto, texto, anexos, link }),
     });
     setEnviando(false);
     if (res.ok) {
@@ -98,6 +99,10 @@ export default function EnviarComunicado() {
 
         <label>Mensagem</label>
         <textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} required />
+
+        <label>Link (opcional) — ex.: uma pesquisa</label>
+        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://forms.gle/..." />
+        <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: -4 }}>Quando você põe um link aqui, ele vai <b>direto no WhatsApp</b> do colaborador — ele clica e responde sem entrar no portal.</p>
 
         <UploadAnexo onUploaded={(a) => setAnexos([...anexos, a])} />
         {anexos.map((a, i) => <div key={i} style={{ fontSize: 13, color: 'var(--success)' }}>✓ {a.nomeArquivo}</div>)}

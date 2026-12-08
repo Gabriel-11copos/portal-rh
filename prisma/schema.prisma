@@ -99,6 +99,7 @@ model Comunicado {
   loja          String?
   assunto       String
   texto         String
+  link          String?      // link externo (ex.: pesquisa). Quando tem, vai direto no WhatsApp.
   lido          Boolean      @default(false)
   lidoEm        DateTime?
   data          DateTime     @default(now())
