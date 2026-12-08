@@ -11,7 +11,7 @@ const NOMES_DOS_AVISOS = {
 };
 const STATUS = { enviado: ['Enviado', 'var(--success)'], pendente: ['Na fila', 'var(--warning)'], falhou: ['Falhou', 'var(--danger)'], 'sem-telefone': ['Sem telefone', 'var(--muted)'] };
 const FILTROS = [['', 'Todos'], ['pendentes', 'Na fila'], ['falhas', 'Falharam'], ['semtelefone', 'Sem telefone'], ['enviados', 'Enviados']];
-const MAX_SEM_PROGRESSO = 3;
+const MAX_SEM_PROGRESSO = 6;
 const ATRASO_AUTOMATICO_MS = 6000;   // espera entre uma rodada automática e outra
 
 // Enquanto a tela está aberta e há aviso na fila, ela mesma manda o que dá (até 3 rodadas seguidas sem avançar: o resto espera a pausa da nova tentativa).

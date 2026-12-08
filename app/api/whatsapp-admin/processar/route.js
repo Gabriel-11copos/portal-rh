@@ -12,7 +12,7 @@ async function POST(req) {
     let corpo = null;
     try { corpo = await req.json(); } catch { corpo = null; }
     const reenviadas = corpo && corpo.reenviarFalhas === true ? await W.reenviarFalhas(prisma) : 0;
-    const r = await W.processarFila(prisma, { limite: 20, orcamentoMs: 4000 });
+    const r = await W.processarFila(prisma, { limite: 50, orcamentoMs: 8000 });
     return Response.json({ ok: true, reenviadas, ...r });
   } catch (err) {
     console.error('Erro ao processar a fila do WhatsApp:', err && err.code);
