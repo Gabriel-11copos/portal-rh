@@ -131,6 +131,7 @@ export default function CadastrarColaboradores() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
+              <Link href={`/admin/colaboradores/${c.id}`}><button className="secundario" style={{ padding: '4px 12px', fontSize: 12 }}>Ver perfil</button></Link>
               <button className="secundario" style={{ padding: '4px 12px', fontSize: 12 }} onClick={() => alternarHistorico(c)}>
                 {abertoId === c.id ? 'Fechar histórico' : 'Histórico'}
               </button>

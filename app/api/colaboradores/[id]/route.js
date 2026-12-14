@@ -20,7 +20,8 @@ async function PATCH(req, { params }) {
   if (!sessao) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
 
   const { id } = params;
-  const { ativo, loja, cargo } = await req.json();
+  const corpo = await req.json();
+  const { ativo, loja, cargo, nome, nomeSocial, email, dataNascimento, matricula } = corpo;
 
   const atual = await prisma.colaborador.findUnique({ where: { id } });
   if (!atual) return Response.json({ erro: 'Colaborador não encontrado.' }, { status: 404 });
@@ -46,6 +47,13 @@ async function PATCH(req, { params }) {
     dados.cargo = cargo;
     historicos.push({ colaboradorId: id, tipo: 'mudanca_cargo', de: atual.cargo, para: cargo, origem: 'manual' });
   }
+
+  // dados pessoais editáveis (sem entrar no histórico de movimentação)
+  if (nome !== undefined && nome.trim()) dados.nome = nome.trim();
+  if (nomeSocial !== undefined) dados.nomeSocial = nomeSocial.trim() || null;
+  if (email !== undefined) dados.email = email.trim() || null;
+  if (matricula !== undefined && matricula.trim()) dados.matricula = matricula.replace(/\D/g, '') || atual.matricula;
+  if (dataNascimento !== undefined) dados.dataNascimento = dataNascimento ? new Date(dataNascimento) : null;
 
   if (Object.keys(dados).length === 0) {
     const { senhaHash, driveFolderId, ...publico } = atual;
