@@ -464,7 +464,7 @@ export default function Contracheques() {
         <label>Tipo do documento</label>
         <input list="tipos-doc" value={tipo} maxLength={40} onChange={(e) => { setTipo(e.target.value); setRelatorio(null); setLote(null); }} />
         <datalist id="tipos-doc">
-          <option value="Contracheque" /><option value="Contracheque de 13º salário" /><option value="Adiantamento" /><option value="Férias" /><option value="Informe de rendimentos" />
+          <option value="Contracheque" /><option value="Contracheque de 13º salário" /><option value="Adiantamento" /><option value="Recibo" /><option value="Recibo de férias" /><option value="Férias" /><option value="Informe de rendimentos" />
         </datalist>
         <label>Competência (mês a que o documento se refere)</label>
         <input type="month" value={mes} onChange={(e) => { setMes(e.target.value); setRelatorio(null); setLote(null); }} style={{ maxWidth: 220 }} />

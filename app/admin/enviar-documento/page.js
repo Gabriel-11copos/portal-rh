@@ -118,7 +118,7 @@ export default function EnviarDocumento() {
         <label>Tipo do documento</label>
         <input list="tipos-doc-individual" value={tipo} maxLength={40} onChange={(e) => { setTipo(e.target.value); setSucesso(null); }} placeholder="Ex: Atestado, Contrato, Termo..." />
         <datalist id="tipos-doc-individual">
-          <option value="Contracheque" /><option value="Contracheque de 13º salário" /><option value="Atestado" /><option value="Contrato" /><option value="Termo" /><option value="Comprovante" /><option value="Informe de rendimentos" />
+          <option value="Contracheque" /><option value="Contracheque de 13º salário" /><option value="Recibo" /><option value="Recibo de férias" /><option value="Atestado" /><option value="Contrato" /><option value="Termo" /><option value="Comprovante" /><option value="Informe de rendimentos" />
         </datalist>
 
         <label>Mês de referência</label>
