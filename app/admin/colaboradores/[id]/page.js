@@ -23,11 +23,22 @@ export default function PerfilColaborador() {
       if (!r.ok) { setErro(j.erro || 'Não foi possível carregar.'); return; }
       setP(j);
       const c = j.colaborador;
-      setForm({ nome: c.nome || '', nomeSocial: c.nomeSocial || '', email: c.email || '', cargo: c.cargo || '', loja: c.loja || '', matricula: c.matricula || '', dataNascimento: c.dataNascimento ? c.dataNascimento.slice(0, 10) : '' });
+      setForm({ nome: c.nome || '', nomeSocial: c.nomeSocial || '', email: c.email || '', cargo: c.cargo || '', loja: c.loja || '', matricula: c.matricula || '', dataNascimento: c.dataNascimento ? c.dataNascimento.slice(0, 10) : '', telefone: j.contato?.telefone || '', whatsappAtivo: j.contato ? j.contato.whatsappAtivo : true });
     } catch { setErro('Sem conexão.'); }
   }
   useEffect(() => { if (id) carregar(); }, [id]);
 
+  async function alternarAtivo() {
+    const acao = c.ativo ? 'inativar' : 'reativar';
+    if (!window.confirm(`Tem certeza que deseja ${acao} ${c.nomeSocial || c.nome}?`)) return;
+    setErro(''); setAviso('');
+    try {
+      const r = await fetch(`/api/colaboradores/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ativo: !c.ativo }) });
+      const j = await r.json();
+      if (!r.ok) { setErro(j.erro || 'Não foi possível.'); return; }
+      setAviso(c.ativo ? 'Colaborador inativado.' : 'Colaborador reativado.'); carregar();
+    } catch { setErro('Sem conexão.'); }
+  }
   async function salvar() {
     setErro(''); setAviso('');
     try {
@@ -59,7 +70,10 @@ export default function PerfilColaborador() {
             {p.contato?.confirmado && <span className="badge" style={{ background: '#25D366', color: '#fff', marginLeft: 6 }}>WhatsApp ✓</span>}
           </div>
         </div>
-        <button type="button" onClick={() => setEditando(!editando)}>{editando ? 'Cancelar' : 'Editar dados'}</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setEditando(!editando)}>{editando ? 'Cancelar' : 'Editar dados'}</button>
+          <button type="button" className="secundario" onClick={alternarAtivo}>{c.ativo ? 'Inativar' : 'Reativar'}</button>
+        </div>
       </div>
 
       {/* Dados / edição */}
@@ -74,6 +88,8 @@ export default function PerfilColaborador() {
             <div><label>Loja</label><input value={form.loja} onChange={(e) => setForm({ ...form, loja: e.target.value })} /></div>
             <div><label>CPF / matrícula</label><input value={form.matricula} onChange={(e) => setForm({ ...form, matricula: e.target.value })} /></div>
             <div><label>Nascimento</label><input type="date" value={form.dataNascimento} onChange={(e) => setForm({ ...form, dataNascimento: e.target.value })} /></div>
+            <div><label>Telefone (WhatsApp)</label><input value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} placeholder="(21) 99999-9999" /></div>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={form.whatsappAtivo} onChange={(e) => setForm({ ...form, whatsappAtivo: e.target.checked })} style={{ width: 'auto', margin: 0 }} />Recebe avisos por WhatsApp</label>
             <button type="button" onClick={salvar}>Salvar</button>
           </div>
         ) : (

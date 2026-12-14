@@ -1,5 +1,6 @@
 const { prisma } = require('../../../../lib/db');
 const { getSessaoRH } = require('../../../../lib/auth');
+const { confirmarContato } = require('../../../../lib/contatos');
 
 // Histórico de movimentações de um colaborador (admissão, transferência, etc.)
 async function GET(req, { params }) {
@@ -21,7 +22,7 @@ async function PATCH(req, { params }) {
 
   const { id } = params;
   const corpo = await req.json();
-  const { ativo, loja, cargo, nome, nomeSocial, email, dataNascimento, matricula } = corpo;
+  const { ativo, loja, cargo, nome, nomeSocial, email, dataNascimento, matricula, telefone, whatsappAtivo } = corpo;
 
   const atual = await prisma.colaborador.findUnique({ where: { id } });
   if (!atual) return Response.json({ erro: 'Colaborador não encontrado.' }, { status: 404 });
@@ -55,9 +56,17 @@ async function PATCH(req, { params }) {
   if (matricula !== undefined && matricula.trim()) dados.matricula = matricula.replace(/\D/g, '') || atual.matricula;
   if (dataNascimento !== undefined) dados.dataNascimento = dataNascimento ? new Date(dataNascimento) : null;
 
+  // telefone/WhatsApp (tabela separada) — o GGC pode cadastrar ou corrigir pelo perfil
+  let contatoSalvo = false;
+  if (telefone !== undefined) {
+    const r = await confirmarContato(prisma, id, { telefone: telefone || null, whatsappAtivo: typeof whatsappAtivo === 'boolean' ? whatsappAtivo : true });
+    if (!r.ok) return Response.json({ erro: r.erro }, { status: r.status || 400 });
+    contatoSalvo = true;
+  }
+
   if (Object.keys(dados).length === 0) {
     const { senhaHash, driveFolderId, ...publico } = atual;
-    return Response.json(publico);
+    return Response.json({ ...publico, contatoSalvo });
   }
 
   const colaborador = await prisma.colaborador.update({ where: { id }, data: dados });
