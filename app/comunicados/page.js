@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import NavColaborador from '../components/NavColaborador';
 import BotaoVoltar from '../components/BotaoVoltar';
+import VideoComunicado from '../components/VideoComunicado';
 
 // Todos os comunicados recebidos (os não lidos também aparecem como aviso ao entrar no portal).
 export default function Comunicados() {
@@ -38,6 +39,12 @@ export default function Comunicados() {
             </div>
           )}
           <p style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{c.texto}</p>
+          {c.videoUrl && <VideoComunicado link={c.videoUrl} />}
+          {c.link && (
+            <div style={{ marginBottom: 6 }}>
+              <a href={c.link} target="_blank" rel="noreferrer">🔗 Abrir link</a>
+            </div>
+          )}
           {(c.anexos || []).map((a) => (
             <div key={a.id}>
               <a href={a.linkDrive} target="_blank" rel="noreferrer">📎 {a.nomeArquivo}</a>

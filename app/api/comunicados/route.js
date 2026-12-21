@@ -9,8 +9,9 @@ async function POST(req) {
   const sessao = getSessaoRH();
   if (!sessao) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
 
-  const { colaboradorIds, assunto, texto, anexos, link } = await req.json();
+  const { colaboradorIds, assunto, texto, anexos, link, videoUrl } = await req.json();
   const linkLimpo = link && /^https?:\/\//.test(String(link).trim()) ? String(link).trim() : null;
+  const videoLimpo = videoUrl && /^https?:\/\//.test(String(videoUrl).trim()) ? String(videoUrl).trim() : null;
 
   if (!colaboradorIds?.length) {
     return Response.json({ erro: 'Selecione pelo menos um colaborador.' }, { status: 400 });
@@ -28,6 +29,7 @@ async function POST(req) {
         assunto,
         texto,
         link: linkLimpo,
+        videoUrl: videoLimpo,
         anexos: {
           create: (anexos || []).map((a) => ({
             linkDrive: a.link,
@@ -43,7 +45,9 @@ async function POST(req) {
       `Comunicado do GGC: ${assunto}`,
       `<p>Olá ${colaborador.nome},</p><p>${texto}</p><p>Acesse o portal para ver os detalhes.</p>`
     );
-    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto, link: linkLimpo, corpo: linkLimpo ? texto : null } });
+    // Comunicado com vídeo: o aviso leva para o PORTAL (lá o vídeo abre sozinho), não para o link externo.
+    const linkWhats = videoLimpo ? null : linkLimpo;
+    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto, link: linkWhats, corpo: linkWhats ? texto : null } });
   }
   // WhatsApp: um aviso curto para cada destinatário (o que não couber agora fica na fila e sai em seguida)
   await notificarLote(prisma, avisosWhatsapp);

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import IconeMoeda from './IconeMoeda';
 import ModalContato from './ModalContato';
 import ModalVT from './ModalVT';
+import VideoComunicado from './VideoComunicado';
 
 export default function NavColaborador() {
   const router = useRouter();
@@ -71,10 +72,17 @@ export default function NavColaborador() {
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20,
         }}>
-          <div className="card" style={{ maxWidth: 420, width: '100%' }}>
+          <div className="card" style={{ maxWidth: naoLidos[0].videoUrl ? 560 : 420, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>Comunicado do GGC</div>
             <h3 style={{ marginTop: 0 }}>{naoLidos[0].assunto}</h3>
-            <p style={{ fontSize: 14 }}>{naoLidos[0].texto}</p>
+            <p style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{naoLidos[0].texto}</p>
+            {naoLidos[0].videoUrl && <VideoComunicado link={naoLidos[0].videoUrl} />}
+            {naoLidos[0].link && (
+              <a href={naoLidos[0].link} target="_blank" rel="noreferrer"
+                style={{ display: 'inline-block', marginBottom: 6, background: 'var(--verde)', color: 'white', borderRadius: 20, padding: '10px 18px', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+                Abrir link
+              </a>
+            )}
             {naoLidos[0].anexos?.map((a) => (
               <div key={a.id} style={{ marginBottom: 6 }}>
                 <a href={a.linkDrive} target="_blank" rel="noreferrer">📎 {a.nomeArquivo}</a>
