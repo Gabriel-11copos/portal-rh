@@ -181,6 +181,7 @@ model Gorjeta {
   valorFinal       Int      @default(0)
   retencao         Int      @default(0)
   liquida          Int      @default(0)
+  penalidades      Json     @default("[]")  // dias de atraso/falta: [{data, atraso, falta, previsto, realizado}]
   vistoColaborador Boolean  @default(false)
   criadoEm         DateTime @default(now())
   atualizadoEm     DateTime @default(now()) @updatedAt

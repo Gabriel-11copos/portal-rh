@@ -11,7 +11,36 @@ const dataCal = (v) => new Date(v).toLocaleDateString('pt-BR', { timeZone: 'UTC'
 // <extrato>
 // Enquanto o período é parcial, atrasos, faltas e redistribuição mostram EM APURAÇÃO
 // (ainda podem mudar até o fechamento do ciclo).
-function Linha({ rotulo, nota, detalhe, centavos, sinal, forte, cor, emApuracao }) {
+// Lista recolhida com os dias que geraram desconto (vem do relatório em PDF).
+// "tipo" é 'atraso' ou 'falta'. No atraso também mostra o horário previsto e o batido.
+function DiasPenalidade({ dias, tipo }) {
+  const itens = (dias || []).filter((d) => Number(d && d[tipo]) > 0);
+  if (itens.length === 0) return null;
+  const diaBR = (iso) => { const [, m, d] = String(iso).split('-'); return `${d}/${m}`; };
+  return (
+    <details style={{ marginTop: 3 }}>
+      <summary style={{ cursor: 'pointer', color: 'var(--verde)', fontSize: 12, fontWeight: 600 }}>
+        {itens.length === 1 ? 'ver o dia' : `ver os ${itens.length} dias`}
+      </summary>
+      <div style={{ marginTop: 4, borderLeft: '2px solid var(--border)', paddingLeft: 9 }}>
+        {itens.map((d) => (
+          <div key={`${d.data}-${tipo}`} style={{
+            display: 'flex', justifyContent: 'space-between', gap: 10,
+            fontSize: 11.5, color: 'var(--muted)', padding: '2px 0', fontWeight: 400, lineHeight: 1.35,
+          }}>
+            <span>
+              {diaBR(d.data)}
+              {tipo === 'atraso' && d.previsto && d.realizado ? ` · previsto ${d.previsto}, bateu ${d.realizado}` : ''}
+            </span>
+            <span style={{ color: 'var(--danger)', whiteSpace: 'nowrap', flexShrink: 0 }}>-{dinheiro(d[tipo])}</span>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function Linha({ rotulo, nota, detalhe, dias, tipoDias, centavos, sinal, forte, cor, emApuracao }) {
   const texto = emApuracao ? 'EM APURAÇÃO' : (centavos === 0 ? '—' : `${sinal && centavos > 0 ? '+' : ''}${dinheiro(centavos)}`);
   const estiloValor = emApuracao
     ? { color: 'var(--warning)', fontWeight: 700, fontSize: 12, letterSpacing: 0.5, whiteSpace: 'nowrap' }
@@ -21,11 +50,12 @@ function Linha({ rotulo, nota, detalhe, centavos, sinal, forte, cor, emApuracao 
       display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0',
       borderTop: '1px solid var(--border)', fontWeight: forte ? 700 : 400, fontSize: 14,
     }}>
-      <span>
+      <div style={{ flex: 1, minWidth: 0 }}>
         {rotulo}
         {nota && <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {nota}</span>}
         {(detalhe || []).map((linha) => <span key={linha} style={{ display: 'block', color: 'var(--muted)', fontWeight: 400, fontSize: 12, marginTop: 2 }}>{linha}</span>)}
-      </span>
+        {tipoDias && <DiasPenalidade dias={dias} tipo={tipoDias} />}
+      </div>
       <span style={estiloValor}>{texto}</span>
     </div>
   );
@@ -54,6 +84,8 @@ function Extrato({ g }) {
       <Linha
         rotulo="Atrasos"
         nota={!parcial && g.atrasosQtd > 0 ? plural(g.atrasosQtd, 'ocorrência', 'ocorrências') : null}
+        dias={parcial ? null : g.penalidades}
+        tipoDias={parcial ? null : 'atraso'}
         centavos={g.valorAtrasos}
         cor={g.valorAtrasos < 0 ? 'var(--danger)' : null}
         emApuracao={parcial}
@@ -61,6 +93,8 @@ function Extrato({ g }) {
       <Linha
         rotulo="Faltas injustificadas"
         nota={!parcial && g.faltasQtd > 0 ? plural(g.faltasQtd, 'falta', 'faltas') : null}
+        dias={parcial ? null : g.penalidades}
+        tipoDias={parcial ? null : 'falta'}
         centavos={g.valorFaltas}
         cor={g.valorFaltas < 0 ? 'var(--danger)' : null}
         emApuracao={parcial}

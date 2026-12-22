@@ -225,6 +225,31 @@ export default function GorjetasAdmin() {
     return { ok: res.ok, data };
   }
 
+  // PDF: quem lê é o servidor (o relatório já traz unidade e período no cabeçalho).
+  async function lerPdf(file) {
+    setCarregando(true);
+    try {
+      const dados = new FormData();
+      dados.append('arquivo', file);
+      const res = await fetch('/api/gorjetas/ler-pdf', { method: 'POST', body: dados });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.erro) {
+        setErro((data && data.erro) || 'Não consegui ler esse PDF.');
+        return;
+      }
+      setLeitura({ linhas: data.linhas, totais: data.totais, comDetalhe: data.comDetalhe });
+      setNomeArquivo(file.name);
+      // o PDF é mais confiável que o nome do arquivo: preenche unidade e período
+      if (data.unidade && !unidade) setUnidade(data.unidade);
+      if (data.periodoInicio) setInicio(data.periodoInicio);
+      if (data.periodoFim) setFim(data.periodoFim);
+    } catch (err) {
+      setErro(err.message || 'Não consegui ler esse PDF.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
   function lerArquivo(e) {
     const file = e.target.files[0];
     setLeitura(null);
@@ -234,6 +259,8 @@ export default function GorjetasAdmin() {
     setAceitaRisco(false);
     setNomeArquivo('');
     if (!file) return;
+
+    if (/\.pdf$/i.test(file.name)) { lerPdf(file); return; }
 
     const reader = new FileReader();
     reader.onload = (evt) => {
@@ -363,11 +390,16 @@ export default function GorjetasAdmin() {
           <option value="fechado">Fechado — apuração concluída</option>
         </select>
 
-        <label>Planilha (.xlsx ou .xls)</label>
-        <input type="file" accept=".xlsx,.xls" onChange={lerArquivo} />
+        <label>Relatório de gorjetas (.pdf) ou planilha (.xlsx, .xls)</label>
+        <input type="file" accept=".pdf,.xlsx,.xls" onChange={lerArquivo} />
+        <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: -4 }}>
+          No <b>PDF</b> a unidade e o período são preenchidos pelo próprio arquivo, e o extrato ainda mostra
+          ao colaborador <b>em que dias</b> houve atraso ou falta.
+        </p>
         {leitura && (
           <p style={{ fontSize: 13, color: 'var(--success)' }}>
-            ✓ {nomeArquivo}: {leitura.linhas.length} pessoas lidas{leitura.totais ? ' e linha de total encontrada' : ' (sem linha de total)'}.
+            ✓ {nomeArquivo}: {leitura.linhas.length} pessoas lidas{leitura.totais ? ' e linha de total encontrada' : ' (sem linha de total)'}
+            {leitura.comDetalhe ? `; ${leitura.comDetalhe} com detalhe de penalidade` : ''}.
           </p>
         )}
         {erro && <div className="erro">{erro}</div>}
