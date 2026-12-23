@@ -19,9 +19,23 @@ function deveProcessar(resumo, semProgresso) {
   return !!resumo && resumo.pendentes > 0 && semProgresso < MAX_SEM_PROGRESSO;
 }
 
+// Quanto tempo falta para esvaziar a fila, no ritmo atual (ex.: 170 pendentes a cada 30s).
+function previsao(pendentes, intervaloSeg) {
+  if (!pendentes || !intervaloSeg) return '';
+  const min = Math.round((pendentes * intervaloSeg) / 60);
+  if (min < 1) return '';
+  if (min < 60) return ` · ~${min} min para terminar`;
+  const h = Math.floor(min / 60);
+  return ` · ~${h}h${String(min % 60).padStart(2, '0')} para terminar`;
+}
+
 function textoDoResultado(r) {
-  if (r.processados === 0 && r.restantes > 0) return `Nada para enviar agora: ${r.restantes} aguardando a pausa da nova tentativa.`;
-  return `${r.enviados} enviado(s)${r.falhas ? `, ${r.falhas} falharam (vão tentar de novo)` : ''}${r.restantes ? `. Ainda na fila: ${r.restantes}.` : '. Fila vazia.'}`;
+  const naFila = typeof r.pendentes === 'number' ? r.pendentes : r.restantes;
+  if (r.aguardandoIntervalo && naFila > 0) {
+    return `Enviando aos poucos, 1 a cada ${r.intervaloSeg}s (regra do WhatsApp). Faltam ${naFila}${previsao(naFila, r.intervaloSeg)}. Pode deixar esta tela aberta.`;
+  }
+  if (r.processados === 0 && naFila > 0) return `Nada para enviar agora: ${naFila} aguardando a pausa da nova tentativa.`;
+  return `${r.enviados} enviado(s)${r.falhas ? `, ${r.falhas} falharam (vão tentar de novo)` : ''}${naFila ? `. Ainda na fila: ${naFila}${previsao(naFila, r.intervaloSeg)}.` : '. Fila vazia.'}`;
 }
 // </regras>
 
@@ -71,7 +85,9 @@ export default function WhatsappAdmin() {
     const t = setTimeout(async () => {
       try {
         const j = await processar(false);
-        semProgresso.current = j.processados === 0 ? semProgresso.current + 1 : 0;
+        // rodada vazia só porque está respeitando o intervalo NÃO é falta de progresso:
+        // sem isso o painel desistiria no meio de um comunicado grande
+        semProgresso.current = j.processados === 0 && !j.aguardandoIntervalo ? semProgresso.current + 1 : 0;
         await carregar();
       } catch { semProgresso.current = MAX_SEM_PROGRESSO; }
     }, ATRASO_AUTOMATICO_MS);
