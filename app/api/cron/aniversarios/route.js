@@ -1,5 +1,6 @@
 const { prisma } = require('../../../../lib/db');
 const { hojeBrasilia, criarComunicadosDoDia } = require('../../../../lib/aniversarios');
+const { publicarAgendados } = require('../../../../lib/comunicados');
 
 // Chamada todo dia de manhã pelo agendador do Vercel (ver vercel.json).
 // Só aceita a chamada se vier com a senha CRON_SECRET: sem a variável configurada, recusa tudo.
@@ -10,7 +11,9 @@ async function GET(req) {
   }
   try {
     const resultado = await criarComunicadosDoDia(prisma, hojeBrasilia());
-    return Response.json({ ok: true, ...resultado });
+    // aproveita a passagem para publicar os comunicados agendados que já venceram
+    const agendados = await publicarAgendados(prisma);
+    return Response.json({ ok: true, ...resultado, agendados });
   } catch (err) {
     console.error('Erro no agendador de aniversários:', err);
     return Response.json({ erro: 'Falha ao criar os comunicados de aniversário.' }, { status: 500 });

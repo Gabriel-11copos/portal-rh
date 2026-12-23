@@ -72,10 +72,17 @@ export default function NavColaborador() {
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20,
         }}>
-          <div className="card" style={{ maxWidth: naoLidos[0].videoUrl ? 560 : 420, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="card" style={{ maxWidth: naoLidos[0].videoUrl || naoLidos[0].imagemUrl ? 560 : 420, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>Comunicado do GGC</div>
             <h3 style={{ marginTop: 0 }}>{naoLidos[0].assunto}</h3>
             <p style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{naoLidos[0].texto}</p>
+            {naoLidos[0].imagemUrl && (
+              <img
+                src={naoLidos[0].imagemUrl}
+                alt={naoLidos[0].assunto || 'Imagem do comunicado'}
+                style={{ width: '100%', borderRadius: 10, display: 'block', margin: '10px 0' }}
+              />
+            )}
             {naoLidos[0].videoUrl && <VideoComunicado link={naoLidos[0].videoUrl} />}
             {naoLidos[0].link && (
               <a href={naoLidos[0].link} target="_blank" rel="noreferrer"

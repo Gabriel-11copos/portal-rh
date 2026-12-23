@@ -1,5 +1,6 @@
 import { prisma } from '../../../../lib/db';
 import { processarFila } from '../../../../lib/whatsapp';
+import { publicarAgendados } from '../../../../lib/comunicados';
 
 // Tempo máximo pra esta rota: precisa caber a espera do intervalo entre uma mensagem e outra.
 export const maxDuration = 60;
@@ -14,8 +15,10 @@ async function handler(req) {
   if (!process.env.CRON_SECRET || auth !== 'Bearer ' + process.env.CRON_SECRET) {
     return new Response('Unauthorized', { status: 401 });
   }
-  const r = await processarFila(prisma, { limite: 50, orcamentoMs: 50000 });
-  return Response.json({ ok: true, ...r });
+  // com um agendador externo de minuto em minuto, o comunicado agendado sai na hora marcada
+  const agendados = await publicarAgendados(prisma);
+  const r = await processarFila(prisma, { limite: 50, orcamentoMs: 45000 });
+  return Response.json({ ok: true, agendados, ...r });
 }
 
 export const GET = handler;

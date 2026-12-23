@@ -1,58 +1,50 @@
-const crypto = require('crypto');
 const { prisma } = require('../../../lib/db');
 const { getSessaoRH, getSessaoColaborador } = require('../../../lib/auth');
-const { enviarEmail } = require('../../../lib/email');
-const { notificarLote } = require('../../../lib/whatsapp');
 const { modoDeAcesso } = require('../../../lib/contexto');
+const { criarComunicados, limparCampos, temTabelaAgendados } = require('../../../lib/comunicados');
 
 async function POST(req) {
   const sessao = getSessaoRH();
   if (!sessao) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
 
-  const { colaboradorIds, assunto, texto, anexos, link, videoUrl } = await req.json();
-  const linkLimpo = link && /^https?:\/\//.test(String(link).trim()) ? String(link).trim() : null;
-  const videoLimpo = videoUrl && /^https?:\/\//.test(String(videoUrl).trim()) ? String(videoUrl).trim() : null;
+  const corpo = await req.json();
+  const { colaboradorIds, anexos, agendadoPara } = corpo;
 
   if (!colaboradorIds?.length) {
     return Response.json({ erro: 'Selecione pelo menos um colaborador.' }, { status: 400 });
   }
 
-  const loteId = crypto.randomUUID();
-  const destinatarios = await prisma.colaborador.findMany({ where: { id: { in: colaboradorIds } } });
-
-  const avisosWhatsapp = [];
-  for (const colaborador of destinatarios) {
-    const comunicadoCriado = await prisma.comunicado.create({
+  // Agendado: guarda para publicar depois, em vez de enviar agora.
+  if (agendadoPara) {
+    const quando = new Date(agendadoPara);
+    if (Number.isNaN(quando.getTime())) {
+      return Response.json({ erro: 'A data do agendamento não é válida.' }, { status: 400 });
+    }
+    if (quando.getTime() <= Date.now()) {
+      return Response.json({ erro: 'Escolha uma data e hora no futuro.' }, { status: 400 });
+    }
+    if (!temTabelaAgendados(prisma)) {
+      return Response.json({ erro: 'O agendamento ainda não foi instalado (falta rodar o SQL).' }, { status: 503 });
+    }
+    const campos = limparCampos(corpo);
+    if (!campos.assunto || !campos.texto) {
+      return Response.json({ erro: 'Preencha o assunto e a mensagem.' }, { status: 400 });
+    }
+    const criado = await prisma.comunicadoAgendado.create({
       data: {
-        loteId,
-        colaboradorId: colaborador.id,
-        assunto,
-        texto,
-        link: linkLimpo,
-        videoUrl: videoLimpo,
-        anexos: {
-          create: (anexos || []).map((a) => ({
-            linkDrive: a.link,
-            nomeArquivo: a.nomeArquivo,
-            enviadoPor: 'rh',
-          })),
-        },
+        ...campos,
+        anexos: (anexos || []).filter((a) => a && a.link).map((a) => ({ link: a.link, nomeArquivo: a.nomeArquivo })),
+        colaboradorIds,
+        agendadoPara: quando,
+        criadoPor: sessao.nome || sessao.email || null,
       },
     });
-
-    await enviarEmail(
-      colaborador.email,
-      `Comunicado do GGC: ${assunto}`,
-      `<p>Olá ${colaborador.nome},</p><p>${texto}</p><p>Acesse o portal para ver os detalhes.</p>`
-    );
-    // Comunicado com vídeo: o aviso leva para o PORTAL (lá o vídeo abre sozinho), não para o link externo.
-    const linkWhats = videoLimpo ? null : linkLimpo;
-    avisosWhatsapp.push({ evento: 'comunicado.novo', chave: `comunicado:${comunicadoCriado.id}`, colaborador, dados: { assunto, link: linkWhats, corpo: linkWhats ? texto : null } });
+    return Response.json({ ok: true, agendado: true, id: criado.id, quando: quando.toISOString(), destinatarios: colaboradorIds.length });
   }
-  // WhatsApp: um aviso curto para cada destinatário (o que não couber agora fica na fila e sai em seguida)
-  await notificarLote(prisma, avisosWhatsapp);
 
-  return Response.json({ ok: true, enviados: destinatarios.length });
+  const r = await criarComunicados(prisma, corpo);
+  if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
+  return Response.json({ ok: true, enviados: r.enviados });
 }
 
 // Lista comunicados. Telas do painel (GGC): todos. Telas do colaborador: só os do colaborador logado,

@@ -101,6 +101,7 @@ model Comunicado {
   texto         String
   link          String?      // link externo (ex.: pesquisa). Quando tem, vai direto no WhatsApp.
   videoUrl      String?      // vídeo do comunicado (link do Drive). Quando tem, o modal abre com o player.
+  imagemUrl     String?      // imagem do comunicado (/api/guias/midia/<id>). Aparece junto da mensagem.
   lido          Boolean      @default(false)
   lidoEm        DateTime?
   data          DateTime     @default(now())
@@ -536,4 +537,23 @@ model SaldoVT {
 
   @@index([coletaId, colaboradorId])
   @@index([colaboradorId])
+}
+
+model ComunicadoAgendado {
+  id             String    @id @default(cuid())
+  assunto        String
+  texto          String
+  link           String?
+  videoUrl       String?
+  imagemUrl      String?
+  anexos         Json      @default("[]")
+  colaboradorIds Json      @default("[]")
+  agendadoPara   DateTime
+  criadoPor      String?
+  criadoEm       DateTime  @default(now())
+  enviadoEm      DateTime?
+  cancelado      Boolean   @default(false)
+  erro           String?
+
+  @@index([enviadoEm, cancelado, agendadoPara])
 }

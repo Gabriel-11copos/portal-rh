@@ -21,9 +21,15 @@ export default function EnviarComunicado() {
   const [assunto, setAssunto] = useState('');
   const [texto, setTexto] = useState('');
   const [link, setLink] = useState('');
-  const [comVideo, setComVideo] = useState(false);
+  const [tipo, setTipo] = useState('normal');      // normal | video | imagem
   const [videoUrl, setVideoUrl] = useState('');
   const [videoNome, setVideoNome] = useState('');
+  const [imagemUrl, setImagemUrl] = useState('');
+  const [imagemNome, setImagemNome] = useState('');
+  const [erroImagem, setErroImagem] = useState('');
+  const [subindoImagem, setSubindoImagem] = useState(false);
+  const [agendar, setAgendar] = useState(false);
+  const [quando, setQuando] = useState('');
   const [anexos, setAnexos] = useState([]);
   const [enviado, setEnviado] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -119,29 +125,86 @@ export default function EnviarComunicado() {
       setErro('Selecione pelo menos um colaborador.');
       return;
     }
-    if (comVideo && !videoUrl) {
+    if (tipo === 'video' && !videoUrl) {
       setErro('Suba o vídeo do comunicado (ou troque para comunicado normal).');
+      return;
+    }
+    if (tipo === 'imagem' && !imagemUrl) {
+      setErro('Suba a imagem do comunicado (ou troque para comunicado normal).');
+      return;
+    }
+    if (agendar && !quando) {
+      setErro('Escolha a data e a hora do agendamento.');
+      return;
+    }
+    if (agendar && new Date(quando).getTime() <= Date.now()) {
+      setErro('A data do agendamento precisa ser no futuro.');
       return;
     }
     setEnviando(true);
     const res = await fetch('/api/comunicados', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ colaboradorIds: [...selecionados], assunto, texto, anexos, link, videoUrl: comVideo ? videoUrl : null }),
+      body: JSON.stringify({
+        colaboradorIds: [...selecionados], assunto, texto, anexos, link,
+        videoUrl: tipo === 'video' ? videoUrl : null,
+        imagemUrl: tipo === 'imagem' ? imagemUrl : null,
+        agendadoPara: agendar && quando ? new Date(quando).toISOString() : null,
+      }),
     });
+    const data = await res.json().catch(() => null);
     setEnviando(false);
-    if (res.ok) {
-      setEnviado(true);
+    if (res.ok && data && !data.erro) {
+      setEnviado(data.agendado ? 'agendado' : 'enviado');
     } else {
-      const data = await res.json();
-      setErro(data.erro || 'Erro ao enviar.');
+      setErro((data && data.erro) || 'Erro ao enviar.');
+    }
+  }
+
+  // A imagem fica guardada no próprio portal (protegida por login), não num link público.
+  async function subirImagem(e) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    setErroImagem('');
+    setSubindoImagem(true);
+    try {
+      const form = new FormData();
+      form.append('arquivo', f);
+      const res = await fetch('/api/guias/midia', { method: 'POST', body: form });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.erro) {
+        setErroImagem((data && data.erro) || 'Não consegui enviar a imagem.');
+        return;
+      }
+      if (data.classe && data.classe !== 'imagem') {
+        setErroImagem('Esse arquivo não é uma imagem. Use jpg, png, webp ou gif.');
+        return;
+      }
+      setImagemUrl(`/api/guias/midia/${data.id}`);
+      setImagemNome(data.nome || f.name);
+    } catch (err) {
+      setErroImagem(err.message || 'Não consegui enviar a imagem.');
+    } finally {
+      setSubindoImagem(false);
     }
   }
 
   if (enviado) {
+    const agendou = enviado === 'agendado';
     return (
       <div className="card">
-        <h2>Comunicado enviado para {selecionados.size} colaborador(es)!</h2>
+        <h2>
+          {agendou
+            ? `Comunicado agendado para ${selecionados.size} colaborador(es)!`
+            : `Comunicado enviado para ${selecionados.size} colaborador(es)!`}
+        </h2>
+        {agendou && (
+          <p style={{ fontSize: 14, color: 'var(--muted)' }}>
+            Ele fica guardado e sai na primeira passagem do robô depois da hora marcada.
+            Dá para conferir ou cancelar em <b>Ver agendados</b>.
+          </p>
+        )}
         <button onClick={() => router.push('/admin')}>Voltar ao painel</button>
       </div>
     );
@@ -153,9 +216,14 @@ export default function EnviarComunicado() {
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2>Enviar comunicado</h2>
-          <button className="secundario" onClick={() => router.push('/admin/comunicados/historico')}>
-            Ver histórico
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="secundario" onClick={() => router.push('/admin/comunicados/agendados')}>
+              Ver agendados
+            </button>
+            <button className="secundario" onClick={() => router.push('/admin/comunicados/historico')}>
+              Ver histórico
+            </button>
+          </div>
         </div>
         <form onSubmit={enviar}>
         <label>Assunto</label>
@@ -165,16 +233,39 @@ export default function EnviarComunicado() {
         <textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} required />
 
         <label style={{ marginTop: 12 }}>Tipo de comunicado</label>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-          <button type="button" className={comVideo ? 'secundario' : ''} onClick={() => setComVideo(false)} style={{ flex: 1 }}>
-            Comunicado normal
-          </button>
-          <button type="button" className={comVideo ? '' : 'secundario'} onClick={() => setComVideo(true)} style={{ flex: 1 }}>
-            Com vídeo
-          </button>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+          {[['normal', 'Comunicado normal'], ['imagem', 'Com imagem'], ['video', 'Com vídeo']].map(([v, r]) => (
+            <button
+              key={v}
+              type="button"
+              className={tipo === v ? '' : 'secundario'}
+              onClick={() => setTipo(v)}
+              style={{ flex: '1 1 30%' }}
+            >
+              {r}
+            </button>
+          ))}
         </div>
 
-        {comVideo && (
+        {tipo === 'imagem' && (
+          <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, marginBottom: 12, background: 'var(--verde-pastel, #f6f6f6)' }}>
+            <p style={{ fontSize: 13, marginTop: 0 }}>
+              A imagem <b>aparece junto da mensagem</b> assim que o colaborador entra no portal — ele não precisa clicar em link nenhum.
+              Use jpg, png, webp ou gif, até 4 MB.
+            </p>
+            <input type="file" accept="image/*" onChange={subirImagem} disabled={subindoImagem} />
+            {subindoImagem && <div style={{ fontSize: 13, color: 'var(--muted)' }}>Enviando a imagem...</div>}
+            {erroImagem && <div style={{ fontSize: 13, color: 'var(--danger)' }}>{erroImagem}</div>}
+            {imagemUrl && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 13, color: 'var(--success)' }}>✓ Imagem pronta: {imagemNome}</div>
+                <img src={imagemUrl} alt="Prévia da imagem" style={{ width: '100%', maxWidth: 320, borderRadius: 10, display: 'block', marginTop: 6 }} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {tipo === 'video' && (
           <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, marginBottom: 12, background: 'var(--verde-pastel, #f6f6f6)' }}>
             <p style={{ fontSize: 13, marginTop: 0 }}>O vídeo <b>abre sozinho</b> quando o colaborador entra no portal. Suba o arquivo (MP4 de preferência).</p>
             <UploadAnexo
@@ -188,8 +279,8 @@ export default function EnviarComunicado() {
         <label>Link (opcional) — ex.: uma pesquisa, um site</label>
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://forms.gle/..." />
         <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: -4 }}>
-          {comVideo
-            ? <>No comunicado com vídeo, o link vira um <b>botão ao lado do vídeo</b>, dentro do portal.</>
+          {tipo !== 'normal'
+            ? <>Com vídeo ou imagem, o link vira um <b>botão dentro do portal</b> — o aviso do WhatsApp leva a pessoa para lá.</>
             : <>Quando você põe um link aqui, ele vai <b>direto no WhatsApp</b> do colaborador — ele clica e responde sem entrar no portal.</>}
         </p>
 
@@ -295,9 +386,27 @@ export default function EnviarComunicado() {
           {filtrados.length === 0 && <p style={{ fontSize: 13, color: 'var(--muted)' }}>Nenhum colaborador encontrado.</p>}
         </div>
 
+        <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, margin: '14px 0' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: agendar ? 8 : 0 }}>
+            <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} />
+            <span>Agendar para depois</span>
+          </label>
+          {agendar && (
+            <>
+              <input type="datetime-local" value={quando} onChange={(e) => setQuando(e.target.value)} />
+              <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
+                O robô do portal passa <b>todo dia de manhã (9h e 10h)</b> e publica o que já venceu. Então marque
+                para <b>antes das 9h</b> do dia que você quer. Para sair na hora exata, é preciso o agendador externo.
+              </p>
+            </>
+          )}
+        </div>
+
         {erro && <div className="erro">{erro}</div>}
 
-        <button type="submit" disabled={enviando}>{enviando ? 'Enviando...' : 'Enviar comunicado'}</button>
+        <button type="submit" disabled={enviando}>
+          {enviando ? (agendar ? 'Agendando...' : 'Enviando...') : (agendar ? 'Agendar comunicado' : 'Enviar comunicado')}
+        </button>
       </form>
       </div>
     </div>

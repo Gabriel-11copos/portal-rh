@@ -39,6 +39,13 @@ export default function Comunicados() {
             </div>
           )}
           <p style={{ fontSize: 14, whiteSpace: 'pre-wrap' }}>{c.texto}</p>
+          {c.imagemUrl && (
+            <img
+              src={c.imagemUrl}
+              alt={c.assunto || 'Imagem do comunicado'}
+              style={{ width: '100%', maxWidth: 560, borderRadius: 10, display: 'block', margin: '10px 0' }}
+            />
+          )}
           {c.videoUrl && <VideoComunicado link={c.videoUrl} />}
           {c.link && (
             <div style={{ marginBottom: 6 }}>
