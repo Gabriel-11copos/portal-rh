@@ -225,16 +225,53 @@ export default function GorjetasAdmin() {
     return { ok: res.ok, data };
   }
 
+  // Manda o PDF direto do navegador para o Drive e devolve o id do arquivo.
+  // É o caminho dos relatórios grandes: a Vercel recusa requisição acima de ~4,5 MB,
+  // e um relatório de 70+ pessoas passa disso fácil.
+  async function subirParaDrive(file) {
+    const ini = await fetch('/api/upload/iniciar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nomeArquivo: file.name, mimeType: file.type || 'application/pdf' }),
+    });
+    if (!ini.ok) throw new Error('Não consegui preparar o envio.');
+    const { sessionUrl } = await ini.json();
+    const enviado = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', sessionUrl, true);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/pdf');
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
+        else reject(new Error('Falha no envio do arquivo.'));
+      };
+      xhr.onerror = () => reject(new Error('Falha de conexão durante o envio.'));
+      xhr.send(file);
+    });
+    return enviado.id;
+  }
+
   // PDF: quem lê é o servidor (o relatório já traz unidade e período no cabeçalho).
   async function lerPdf(file) {
     setCarregando(true);
     try {
-      const dados = new FormData();
-      dados.append('arquivo', file);
-      const res = await fetch('/api/gorjetas/ler-pdf', { method: 'POST', body: dados });
+      let res;
+      try {
+        // caminho preferido: direto para o Drive, sem limite de tamanho
+        const fileId = await subirParaDrive(file);
+        res = await fetch('/api/gorjetas/ler-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileId }),
+        });
+      } catch (e) {
+        // se o Drive falhar, tenta o caminho simples (só funciona com arquivo pequeno)
+        const dados = new FormData();
+        dados.append('arquivo', file);
+        res = await fetch('/api/gorjetas/ler-pdf', { method: 'POST', body: dados });
+      }
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.erro) {
-        setErro((data && data.erro) || 'Não consegui ler esse PDF.');
+        setErro((data && data.erro) || 'Não consegui ler esse PDF. Tente de novo; se persistir, me avise.');
         return;
       }
       setLeitura({ linhas: data.linhas, totais: data.totais, comDetalhe: data.comDetalhe });
