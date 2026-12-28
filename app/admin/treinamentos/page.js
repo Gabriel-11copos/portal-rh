@@ -172,7 +172,9 @@ export default function AdminTreinamentos() {
             <b>{dados.ativo ? 'Liberada para os colaboradores' : 'Ainda não liberada'}</b>
             <div style={{ fontSize: 13, color: 'var(--muted)' }}>
               {dados.ativo
-                ? 'A caixinha da Academia aparece para quem tem módulo na trilha.'
+                ? (dados.linkCurso
+                    ? 'Com o link do curso salvo, a caixinha aparece para TODOS os colaboradores ativos.'
+                    : 'A caixinha da Academia aparece para quem tem módulo na trilha.')
                 : 'Só você enxerga esta tela. Prepare os módulos e as funções, e libere quando quiser.'}
             </div>
           </div>
@@ -310,7 +312,11 @@ export default function AdminTreinamentos() {
 
       {dados.modulos.length === 0 && (
         <div className="card">
-          <p>Nenhum módulo ainda. Assim que a Academia mandar a primeira nota, o módulo aparece aqui sozinho.</p>
+          <p>
+            Nenhum módulo ainda. Quando a Academia mandar a primeira nota, o módulo aparece aqui sozinho:
+            já ligado e com as funções certas se ela disser para quem é o curso, ou <b>desligado</b>,
+            esperando você ajustar as funções, se ela não disser.
+          </p>
         </div>
       )}
 
