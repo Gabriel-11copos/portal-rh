@@ -1,5 +1,5 @@
 const { prisma } = require('../../../../../lib/db');
-const { checarChave } = require('../../../../../lib/integracao');
+const { checarChaveAcademia } = require('../../../../../lib/integracao');
 
 // A base de gente, para a Academia (ou outro sistema) criar os acessos sem planilha.
 //
@@ -13,7 +13,7 @@ const { checarChave } = require('../../../../../lib/integracao');
 // Cabeçalho: Authorization: Bearer <chave de integração>
 
 async function GET(req) {
-  const barrado = checarChave(req);
+  const barrado = checarChaveAcademia(req);
   if (barrado) return barrado;
 
   const url = new URL(req.url);

@@ -1,5 +1,5 @@
 const { prisma } = require('../../../../../lib/db');
-const { checarChave } = require('../../../../../lib/integracao');
+const { checarChaveAcademia } = require('../../../../../lib/integracao');
 const { registrarNota, historicoPorCpf } = require('../../../../../lib/treinamentos');
 
 // Academia Brewteco -> Portal do Colaborador: registra a nota de um módulo.
@@ -10,7 +10,7 @@ const { registrarNota, historicoPorCpf } = require('../../../../../lib/treinamen
 //   { "cpf": "12345678900", "modulo": "NIX", "nota": 8.5,
 //     "maximo": 10, "aprovado": true, "tentativa": 1, "realizadoEm": "2026-12-28T14:00:00Z" }
 async function POST(req) {
-  const barrado = checarChave(req);
+  const barrado = checarChaveAcademia(req);
   if (barrado) return barrado;
 
   let corpo;
@@ -35,7 +35,7 @@ async function POST(req) {
 //
 //   GET /api/integracao/v1/treinamentos?cpf=12345678900
 async function GET(req) {
-  const barrado = checarChave(req);
+  const barrado = checarChaveAcademia(req);
   if (barrado) return barrado;
 
   const cpf = new URL(req.url).searchParams.get('cpf');

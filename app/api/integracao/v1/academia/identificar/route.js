@@ -1,5 +1,5 @@
 const { prisma } = require('../../../../../../lib/db');
-const { checarChave } = require('../../../../../../lib/integracao');
+const { checarChaveAcademia } = require('../../../../../../lib/integracao');
 const { lerCracha } = require('../../../../../../lib/academiaToken');
 
 // A Academia recebe o colaborador com um crachá na URL (?cracha=...) e pergunta aqui de quem é.
@@ -11,7 +11,7 @@ const { lerCracha } = require('../../../../../../lib/academiaToken');
 //
 // Resposta: { ok: true, cpf, nome, nomeExibicao, cargo, loja }
 async function POST(req) {
-  const barrado = checarChave(req);
+  const barrado = checarChaveAcademia(req);
   if (barrado) return barrado;
 
   let corpo;
