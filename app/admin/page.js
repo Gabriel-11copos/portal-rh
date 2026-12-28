@@ -22,6 +22,7 @@ const CAIXINHAS = [
   { id: 'whatsapp', icon: '💬', title: 'WhatsApp', desc: 'Avisos automáticos e fila de envios', href: '/admin/whatsapp' },
   { id: 'relatorios', icon: '📊', title: 'Relatórios', desc: 'Comunicados lidos, solicitações, acessos e mais', href: '/admin/relatorios' },
   { id: 'escala', icon: '🗓️', title: 'Escala (prévia)', desc: 'Ver a escala de um colaborador como ele vê', href: '/admin/escala-previa' },
+  { id: 'treinamentos', icon: '🎓', title: 'Academia Brewteco', desc: 'Notas dos treinamentos, por módulo e por função', href: '/admin/treinamentos' },
   { id: 'guias', icon: '📖', title: 'Guias e treinamentos', desc: 'Páginas com texto, imagens, arquivos e links', href: '/admin/guias' },
   { id: 'conteudos', icon: '📚', title: 'Conteúdos', desc: 'Cursos, links, benefícios, regras e manuais', href: '/admin/conteudos' },
   { id: 'assuntos', icon: '🗂️', title: 'Assuntos', desc: 'Tipos de pedido, prazos e respostas automáticas', href: '/admin/assuntos' },
