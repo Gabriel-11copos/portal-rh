@@ -18,6 +18,8 @@ async function POST(req) {
 
   const r = await registrarNota(prisma, {
     cpf: corpo.cpf,
+    nomeModulo: corpo.nomeModulo,
+    cargos: corpo.cargos,
     modulo: corpo.modulo,
     nota: corpo.nota,
     maximo: corpo.maximo,
