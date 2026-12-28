@@ -1,6 +1,6 @@
 const { prisma } = require('../../../lib/db');
 const { getSessaoRH } = require('../../../lib/auth');
-const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva, criarModulo, lerConfig, definirCurso } = require('../../../lib/treinamentos');
+const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva, criarModulo, lerConfig, definirCurso, puxarCursos } = require('../../../lib/treinamentos');
 const { montarCsv } = require('../../../lib/contatos');
 
 // Painel do GGC: os módulos da Academia e quem já fez.
@@ -44,6 +44,7 @@ async function GET(req) {
       return Response.json({
         instalado: true, ativo: cfg.ativo, modulos: resumo, selos,
         linkCurso: cfg.linkCurso, abrirDentro: cfg.abrirDentro,
+        linkCursos: cfg.linkCursos, puxadoEm: cfg.puxadoEm,
       });
     }
 
@@ -143,6 +144,12 @@ async function POST(req) {
       temLink: !!cfg.linkCurso,
       liberada: cfg.ativo,
     });
+  }
+
+  if (corpo.acao === 'puxar') {
+    const r = await puxarCursos(prisma);
+    if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
+    return Response.json(r);
   }
 
   if (corpo.acao === 'curso') {

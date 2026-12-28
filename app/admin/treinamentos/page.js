@@ -21,7 +21,9 @@ export default function AdminTreinamentos() {
   const [mudandoChave, setMudandoChave] = useState(false);
   const [criando, setCriando] = useState(false);
   const [abrirNovo, setAbrirNovo] = useState(false);
-  const [curso, setCurso] = useState({ linkCurso: '', abrirDentro: false });
+  const [curso, setCurso] = useState({ linkCurso: '', abrirDentro: false, linkCursos: '' });
+  const [puxando, setPuxando] = useState(false);
+  const [resultadoPuxar, setResultadoPuxar] = useState(null);
   const [salvandoCurso, setSalvandoCurso] = useState(false);
   const [okCurso, setOkCurso] = useState('');
   const [diag, setDiag] = useState(null);
@@ -77,6 +79,21 @@ export default function AdminTreinamentos() {
       if (j.erro) setErro(j.erro);
       else { setEditando(null); await carregar(); }
     } finally { setSalvando(false); }
+  }
+
+  async function puxarDaAcademia() {
+    setPuxando(true); setResultadoPuxar(null); setErro('');
+    try {
+      const r = await fetch('/api/treinamentos-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'puxar' }),
+      });
+      const j = await r.json();
+      setResultadoPuxar(j);
+      if (!j.erro) await carregar();
+    } catch (e) { setResultadoPuxar({ erro: e.message }); }
+    finally { setPuxando(false); }
   }
 
   async function testarIntegracao() {
@@ -226,6 +243,51 @@ export default function AdminTreinamentos() {
           </p>
         </div>
       )}
+
+      <div className="card">
+        <b>Cursos da Academia</b>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px' }}>
+          O portal pergunta à Academia quais cursos existem e cria aqui os que faltam, com nome e funções.
+          Isso acontece sozinho uma vez por dia — o botão é para quando você não quer esperar.
+          Módulo que já está aqui nunca é alterado.
+        </p>
+
+        <label style={{ fontSize: 13 }}>Endereço da lista (deixe vazio para usar o link do curso com ?acao=cursos)</label>
+        <input value={curso.linkCursos} placeholder="(usar o padrão)"
+          onChange={(e) => setCurso({ ...curso, linkCursos: e.target.value })} />
+        <p style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>
+          Salve pelo botão "Salvar link" acima depois de mexer aqui.
+        </p>
+
+        <button className="secundario" onClick={puxarDaAcademia} disabled={puxando}>
+          {puxando ? 'Puxando...' : 'Puxar cursos agora'}
+        </button>
+        {dados.puxadoEm && (
+          <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 10 }}>
+            última vez: {new Date(dados.puxadoEm).toLocaleString('pt-BR')}
+          </span>
+        )}
+
+        {resultadoPuxar && (resultadoPuxar.erro
+          ? <div className="erro" style={{ marginTop: 10 }}>{resultadoPuxar.erro}</div>
+          : <div style={{ marginTop: 10, fontSize: 14 }}>
+              {resultadoPuxar.criados.length === 0
+                ? <span style={{ color: 'var(--muted)' }}>
+                    Nenhum curso novo. A Academia tem {resultadoPuxar.total} e todos já estão aqui.
+                  </span>
+                : <span style={{ color: 'var(--success)' }}>
+                    {resultadoPuxar.criados.length} curso{resultadoPuxar.criados.length > 1 ? 's' : ''} novo
+                    {resultadoPuxar.criados.length > 1 ? 's' : ''}: {resultadoPuxar.criados.join(', ')}
+                  </span>}
+              {resultadoPuxar.semFuncao && resultadoPuxar.semFuncao.length > 0 && (
+                <div style={{ color: 'var(--warning)', marginTop: 4 }}>
+                  Sem função definida, então ficaram desligados: {resultadoPuxar.semFuncao.join(', ')} —
+                  ajuste as funções e ligue.
+                </div>
+              )}
+            </div>
+        )}
+      </div>
 
       <div className="card">
         <b>Testar a integração</b>

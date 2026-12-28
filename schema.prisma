@@ -597,5 +597,7 @@ model AcademiaConfig {
   ativo        Boolean  @default(false)   // a caixinha só aparece para o colaborador quando ligada
   linkCurso    String?                    // link geral da Academia, para quem ainda não tem trilha montada
   abrirDentro  Boolean  @default(false)   // true = abre dentro do portal; false = abre em aba nova
+  linkCursos   String?                    // endereço onde a Academia lista os cursos (para o portal puxar sozinho)
+  puxadoEm     DateTime?                  // quando o portal puxou a lista pela última vez
   atualizadoEm DateTime @default(now()) @updatedAt
 }
