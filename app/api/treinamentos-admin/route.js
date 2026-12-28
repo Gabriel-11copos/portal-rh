@@ -18,10 +18,10 @@ async function GET(req) {
 
     if (!codigo) {
       // visão geral: quantos fizeram cada módulo
-      const ativos = await prisma.colaborador.findMany({ where: { ativo: true }, select: { id: true, cargo: true } });
+      const ativos = await prisma.colaborador.findMany({ where: { ativo: true }, select: { id: true, cargo: true, matricula: true } });
       const notas = await prisma.treinamentoNota.findMany({ select: { moduloId: true, colaboradorId: true, aprovado: true } });
       const resumo = modulos.map((m) => {
-        const alvo = ativos.filter((c) => moduloValePara(m, c.cargo));
+        const alvo = ativos.filter((c) => moduloValePara(m, c.cargo, c.matricula));
         const ids = new Set(alvo.map((c) => c.id));
         const doModulo = notas.filter((n) => n.moduloId === m.id && ids.has(n.colaboradorId));
         const aprovados = new Set(doModulo.filter((n) => n.aprovado).map((n) => n.colaboradorId));
@@ -30,6 +30,7 @@ async function GET(req) {
           codigo: m.codigo, nome: m.nome, descricao: m.descricao, link: m.link,
           cargos: Array.isArray(m.cargos) ? m.cargos : [], notaMinima: m.notaMinima,
           ordem: m.ordem, ativo: m.ativo, seloCodigo: m.seloCodigo || null,
+          excecoes: Array.isArray(m.excecoes) ? m.excecoes : [],
           alvo: alvo.length, aprovados: aprovados.size, tentaram: tentaram.size,
           pendentes: alvo.length - tentaram.size,
           precisaAjuste: m.nome === m.codigo,   // criado automático pela Academia
@@ -56,8 +57,15 @@ async function GET(req) {
       select: { id: true, nome: true, loja: true, cargo: true, matricula: true },
       orderBy: { nome: 'asc' },
     });
-    const alvo = ativos.filter((c) => moduloValePara(mod, c.cargo));
+    const alvo = ativos.filter((c) => moduloValePara(mod, c.cargo, c.matricula));
     const notas = await prisma.treinamentoNota.findMany({ where: { moduloId: mod.id } });
+
+    // quem foi tirado na mão, com nome, para o painel não mostrar só um CPF solto
+    const foraDoModulo = (Array.isArray(mod.excecoes) ? mod.excecoes : []).map((cpf) => {
+      const limpo = String(cpf).replace(/\D/g, '');
+      const p = ativos.find((c) => c.matricula === limpo);
+      return { cpf: limpo, nome: p ? p.nome : null, loja: p ? p.loja : null, cargo: p ? p.cargo : null };
+    });
 
     const linhas = alvo.map((c) => {
       const r = resumirTentativas(notas.filter((n) => n.colaboradorId === c.id));
@@ -86,7 +94,7 @@ async function GET(req) {
       });
     }
 
-    return Response.json({ instalado: true, modulo: { codigo: mod.codigo, nome: mod.nome }, linhas });
+    return Response.json({ instalado: true, modulo: { codigo: mod.codigo, nome: mod.nome }, linhas, foraDoModulo });
   } catch (err) {
     console.error('Erro no painel de treinamentos:', err && err.code);
     return Response.json({ instalado: false, modulos: [] });
@@ -98,7 +106,7 @@ async function PATCH(req) {
   if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
   if (!temTabelas(prisma)) return Response.json({ erro: 'Treinamentos não instalados.' }, { status: 503 });
 
-  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo, seloCodigo } = await req.json();
+  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo, seloCodigo, excecoes } = await req.json();
   if (!codigo) return Response.json({ erro: 'Faltou o código do módulo.' }, { status: 400 });
 
   const dados = {};
@@ -111,6 +119,12 @@ async function PATCH(req) {
   if (Number.isFinite(Number(ordem))) dados.ordem = Number(ordem);
   if (typeof ativo === 'boolean') dados.ativo = ativo;
   if (seloCodigo !== undefined) dados.seloCodigo = seloCodigo ? String(seloCodigo).trim() : null;
+  if (excecoes !== undefined) {
+    // só CPF completo entra; o resto é descartado em silêncio para não travar o salvamento
+    dados.excecoes = (Array.isArray(excecoes) ? excecoes : String(excecoes || '').split(/[\s,;]+/))
+      .map((c) => String(c).replace(/\D/g, ''))
+      .filter((c) => c.length === 11);
+  }
 
   const r = await prisma.treinamentoModulo.update({ where: { codigo }, data: dados });
   return Response.json({ ok: true, codigo: r.codigo });

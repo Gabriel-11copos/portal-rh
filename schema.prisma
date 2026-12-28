@@ -566,6 +566,7 @@ model TreinamentoModulo {
   descricao   String?
   link        String?                     // onde a pessoa faz (a Academia)
   cargos      Json              @default("[]")  // funções que precisam fazer; vazio = todo mundo
+  excecoes    Json              @default("[]")  // CPFs tirados deste módulo, mesmo tendo o cargo
   ordem       Int               @default(0)
   notaMinima  Float?                      // nota de corte, quando houver
   seloCodigo  String?                     // selo concedido automaticamente a quem aprovar neste módulo

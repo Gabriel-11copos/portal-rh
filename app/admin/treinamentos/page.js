@@ -54,6 +54,7 @@ export default function AdminTreinamentos() {
       cargos: (m.cargos || []).join(', '),
       notaMinima: m.notaMinima == null ? '' : String(m.notaMinima),
       ordem: String(m.ordem || 0), ativo: m.ativo, seloCodigo: m.seloCodigo || '',
+      excecoes: (m.excecoes || []).join(', '),
     });
   }
 
@@ -73,6 +74,7 @@ export default function AdminTreinamentos() {
           ordem: form.ordem,
           ativo: form.ativo,
           seloCodigo: form.seloCodigo,
+          excecoes: form.excecoes,
         }),
       });
       const j = await r.json();
@@ -393,6 +395,7 @@ export default function AdminTreinamentos() {
                 {m.cargos.length ? `Funções: ${m.cargos.join(', ')}` : 'Vale para todas as funções'}
                 {m.notaMinima != null && ` · nota de corte ${m.notaMinima}`}
                 {m.seloCodigo && ` · dá o selo ${(dados.selos || []).find((s) => s.codigo === m.seloCodigo)?.nome || m.seloCodigo}`}
+                {(m.excecoes || []).length > 0 && ` · ${m.excecoes.length} pessoa${m.excecoes.length > 1 ? 's' : ''} fora`}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
@@ -484,6 +487,14 @@ export default function AdminTreinamentos() {
                   <input value={form.ordem} onChange={(e) => setForm({ ...form, ordem: e.target.value })} />
                 </div>
               </div>
+
+              <label>Tirar pessoas deste módulo (opcional)</label>
+              <input value={form.excecoes || ''} placeholder="CPF, separados por vírgula"
+                onChange={(e) => setForm({ ...form, excecoes: e.target.value })} />
+              <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: -4 }}>
+                Para quem tem o cargo mas não exerce a função. Essas pessoas somem da trilha
+                e saem da conta de pendentes.
+              </p>
 
               <label>Selo ao concluir (opcional)</label>
               <select value={form.seloCodigo || ''} onChange={(e) => setForm({ ...form, seloCodigo: e.target.value })}>
