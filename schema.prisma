@@ -27,6 +27,7 @@ model Colaborador {
   solicitacoes  Solicitacao[]
   comunicados   Comunicado[]
   documentos    Documento[]
+  treinamentos  TreinamentoNota[]
 }
 
 model Assunto {
@@ -556,4 +557,42 @@ model ComunicadoAgendado {
   erro           String?
 
   @@index([enviadoEm, cancelado, agendadoPara])
+}
+
+model TreinamentoModulo {
+  id          String            @id @default(cuid())
+  codigo      String            @unique   // como a Academia chama o módulo (ex.: NIX)
+  nome        String
+  descricao   String?
+  link        String?                     // onde a pessoa faz (a Academia)
+  cargos      Json              @default("[]")  // funções que precisam fazer; vazio = todo mundo
+  ordem       Int               @default(0)
+  notaMinima  Float?                      // nota de corte, quando houver
+  ativo       Boolean           @default(true)
+  criadoEm    DateTime          @default(now())
+  notas       TreinamentoNota[]
+}
+
+model TreinamentoNota {
+  id            String            @id @default(cuid())
+  moduloId      String
+  modulo        TreinamentoModulo @relation(fields: [moduloId], references: [id], onDelete: Cascade)
+  colaboradorId String
+  colaborador   Colaborador       @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  nota          Float
+  maximo        Float             @default(10)
+  aprovado      Boolean           @default(false)
+  tentativa     Int               @default(1)
+  realizadoEm   DateTime          @default(now())
+  origem        String?                     // de onde veio (ex.: academia)
+  criadoEm      DateTime          @default(now())
+
+  @@index([colaboradorId, moduloId])
+  @@index([moduloId])
+}
+
+model AcademiaConfig {
+  id           String   @id @default("unico")
+  ativo        Boolean  @default(false)   // a caixinha só aparece para o colaborador quando ligada
+  atualizadoEm DateTime @default(now()) @updatedAt
 }

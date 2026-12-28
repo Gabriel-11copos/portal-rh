@@ -1,0 +1,245 @@
+'use client';
+import { useEffect, useState } from 'react';
+import BotaoVoltar from '../../components/BotaoVoltar';
+
+export default function AdminTreinamentos() {
+  const [dados, setDados] = useState(null);
+  const [erro, setErro] = useState('');
+  const [aberto, setAberto] = useState(null);      // módulo com a lista de pessoas aberta
+  const [detalhe, setDetalhe] = useState(null);
+  const [editando, setEditando] = useState(null);  // módulo em edição
+  const [form, setForm] = useState({});
+  const [salvando, setSalvando] = useState(false);
+  const [mudandoChave, setMudandoChave] = useState(false);
+
+  async function carregar() {
+    try {
+      const r = await fetch('/api/treinamentos-admin');
+      const j = await r.json();
+      if (j.erro) setErro(j.erro); else setDados(j);
+    } catch (e) { setErro(e.message); }
+  }
+  useEffect(() => { carregar(); }, []);
+
+  async function verPessoas(codigo) {
+    if (aberto === codigo) { setAberto(null); setDetalhe(null); return; }
+    setAberto(codigo); setDetalhe(null);
+    const r = await fetch(`/api/treinamentos-admin?modulo=${encodeURIComponent(codigo)}`);
+    const j = await r.json();
+    setDetalhe(j.erro ? { erro: j.erro } : j);
+  }
+
+  function abrirEdicao(m) {
+    setEditando(m.codigo);
+    setForm({
+      nome: m.nome, descricao: m.descricao || '', link: m.link || '',
+      cargos: (m.cargos || []).join(', '),
+      notaMinima: m.notaMinima == null ? '' : String(m.notaMinima),
+      ordem: String(m.ordem || 0), ativo: m.ativo,
+    });
+  }
+
+  async function salvar(codigo) {
+    setSalvando(true); setErro('');
+    try {
+      const r = await fetch('/api/treinamentos-admin', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          codigo,
+          nome: form.nome,
+          descricao: form.descricao,
+          link: form.link,
+          cargos: form.cargos.split(',').map((c) => c.trim()).filter(Boolean),
+          notaMinima: form.notaMinima,
+          ordem: form.ordem,
+          ativo: form.ativo,
+        }),
+      });
+      const j = await r.json();
+      if (j.erro) setErro(j.erro);
+      else { setEditando(null); await carregar(); }
+    } finally { setSalvando(false); }
+  }
+
+  if (erro && !dados) return <div><BotaoVoltar /><h2>Academia Brewteco</h2><div className="erro">{erro}</div></div>;
+  if (!dados) return <div><BotaoVoltar /><h2>Academia Brewteco</h2><p style={{ color: 'var(--muted)' }}>Carregando...</p></div>;
+
+  async function alternarAtiva(ativo) {
+    if (ativo && !confirm('Liberar a Academia Brewteco? A caixinha vai aparecer para todos os colaboradores que tiverem módulo na trilha.')) return;
+    setMudandoChave(true); setErro('');
+    try {
+      const r = await fetch('/api/treinamentos-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ativo }),
+      });
+      const j = await r.json();
+      if (j.erro) setErro(j.erro); else await carregar();
+    } finally { setMudandoChave(false); }
+  }
+
+  if (!dados.instalado) {
+    return (
+      <div>
+        <BotaoVoltar />
+        <h2>Academia Brewteco</h2>
+        <div className="card"><p>A Academia ainda não foi instalada no banco (falta rodar o SQL).</p></div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <BotaoVoltar />
+      <h2>Academia Brewteco</h2>
+      <p style={{ color: 'var(--muted)', fontSize: 14 }}>
+        Os módulos e as notas vêm da Academia Brewteco. Aqui você acompanha quem já fez e ajusta
+        para quais <b>funções</b> cada módulo vale.
+      </p>
+      {erro && <div className="erro">{erro}</div>}
+
+      <div className="card" style={{ borderLeft: `4px solid ${dados.ativo ? 'var(--success)' : 'var(--warning)'}` }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div>
+            <b>{dados.ativo ? 'Liberada para os colaboradores' : 'Ainda não liberada'}</b>
+            <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+              {dados.ativo
+                ? 'A caixinha da Academia aparece para quem tem módulo na trilha.'
+                : 'Só você enxerga esta tela. Prepare os módulos e as funções, e libere quando quiser.'}
+            </div>
+          </div>
+          <button
+            className={dados.ativo ? 'secundario' : ''}
+            onClick={() => alternarAtiva(!dados.ativo)}
+            disabled={mudandoChave}
+          >
+            {mudandoChave ? 'Aguarde...' : dados.ativo ? 'Desligar' : 'Liberar para a casa'}
+          </button>
+        </div>
+      </div>
+
+      {dados.modulos.length === 0 && (
+        <div className="card">
+          <p>Nenhum módulo ainda. Assim que a Academia mandar a primeira nota, o módulo aparece aqui sozinho.</p>
+        </div>
+      )}
+
+      {dados.modulos.map((m) => (
+        <div key={m.codigo} className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div>
+              <b>{m.nome}</b>
+              <span style={{ color: 'var(--muted)', fontSize: 13 }}> · código {m.codigo}</span>
+              {!m.ativo && <span style={{ color: 'var(--muted)', fontSize: 13 }}> · desligado</span>}
+              <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+                {m.cargos.length ? `Funções: ${m.cargos.join(', ')}` : 'Vale para todas as funções'}
+                {m.notaMinima != null && ` · nota de corte ${m.notaMinima}`}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+              <button className="secundario" onClick={() => abrirEdicao(m)}>Ajustar</button>
+              <button className="secundario" onClick={() => verPessoas(m.codigo)}>
+                {aberto === m.codigo ? 'Fechar' : 'Ver pessoas'}
+              </button>
+            </div>
+          </div>
+
+          {m.precisaAjuste && (
+            <div style={{ fontSize: 13, color: 'var(--warning)', marginTop: 6 }}>
+              Este módulo foi criado automaticamente pela Academia. Vale dar um nome e dizer as funções.
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 16, marginTop: 8, flexWrap: 'wrap', fontSize: 14 }}>
+            <span><b>{m.alvo}</b> precisam fazer</span>
+            <span style={{ color: 'var(--success)' }}><b>{m.aprovados}</b> concluíram</span>
+            <span style={{ color: 'var(--warning)' }}><b>{m.tentaram - m.aprovados}</b> precisam refazer</span>
+            <span style={{ color: 'var(--muted)' }}><b>{m.pendentes}</b> nem começaram</span>
+          </div>
+
+          {aberto === m.codigo && (
+            <div style={{ marginTop: 12 }}>
+              {!detalhe && <p style={{ color: 'var(--muted)' }}>Carregando...</p>}
+              {detalhe && detalhe.erro && <div className="erro">{detalhe.erro}</div>}
+              {detalhe && detalhe.linhas && (
+                <>
+                  <a href={`/api/treinamentos-admin?modulo=${encodeURIComponent(m.codigo)}&formato=csv`}
+                    style={{ fontSize: 14 }}>Baixar planilha</a>
+                  <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                      <thead>
+                        <tr>
+                          {['Colaborador', 'Casa', 'Função', 'Situação', 'Nota', 'Tent.'].map((h) => (
+                            <th key={h} style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', padding: 6 }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detalhe.linhas.map((l, i) => (
+                          <tr key={i}>
+                            <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.nome}</td>
+                            <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.loja}</td>
+                            <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.cargo}</td>
+                            <td style={{
+                              padding: 6, borderBottom: '1px solid var(--border)',
+                              color: l.situacao === 'Aprovado' ? 'var(--success)' : l.situacao === 'Refazer' ? 'var(--warning)' : 'var(--muted)',
+                            }}>{l.situacao}</td>
+                            <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.ultimaNota === '' ? '—' : l.ultimaNota}</td>
+                            <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.tentativas || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {editando === m.codigo && (
+            <div style={{ marginTop: 12, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+              <label>Nome do módulo</label>
+              <input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+
+              <label>Descrição (opcional)</label>
+              <input value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
+
+              <label>Link para fazer o treinamento</label>
+              <input value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} placeholder="https://..." />
+
+              <label>Funções que precisam fazer</label>
+              <input value={form.cargos} onChange={(e) => setForm({ ...form, cargos: e.target.value })}
+                placeholder="bartender, garçom — vazio = todo mundo" />
+              <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: -4 }}>
+                Separe por vírgula. Basta o começo da função: <b>bartender</b> já pega “BARTENDER I” e “BARTENDER II”.
+                Deixe vazio para valer para todas as funções.
+              </p>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 120 }}>
+                  <label>Nota de corte</label>
+                  <input value={form.notaMinima} onChange={(e) => setForm({ ...form, notaMinima: e.target.value })} placeholder="ex.: 7" />
+                </div>
+                <div style={{ flex: 1, minWidth: 120 }}>
+                  <label>Ordem na trilha</label>
+                  <input value={form.ordem} onChange={(e) => setForm({ ...form, ordem: e.target.value })} />
+                </div>
+              </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input type="checkbox" checked={!!form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} />
+                <span>Módulo ativo (aparece para os colaboradores)</span>
+              </label>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button onClick={() => salvar(m.codigo)} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</button>
+                <button className="secundario" onClick={() => setEditando(null)}>Cancelar</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

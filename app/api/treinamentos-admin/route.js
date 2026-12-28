@@ -1,0 +1,118 @@
+const { prisma } = require('../../../lib/db');
+const { getSessaoRH } = require('../../../lib/auth');
+const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva } = require('../../../lib/treinamentos');
+const { montarCsv } = require('../../../lib/contatos');
+
+// Painel do GGC: os módulos da Academia e quem já fez.
+//   GET  ?modulo=NIX            -> quem precisa fazer e como está cada um
+//   GET  ?modulo=NIX&formato=csv-> a mesma coisa em planilha
+async function GET(req) {
+  if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
+  if (!temTabelas(prisma)) return Response.json({ instalado: false, modulos: [] });
+
+  try {
+    const params = new URL(req.url).searchParams;
+    const codigo = params.get('modulo');
+
+    const modulos = await prisma.treinamentoModulo.findMany({ orderBy: [{ ordem: 'asc' }, { nome: 'asc' }] });
+
+    if (!codigo) {
+      // visão geral: quantos fizeram cada módulo
+      const ativos = await prisma.colaborador.findMany({ where: { ativo: true }, select: { id: true, cargo: true } });
+      const notas = await prisma.treinamentoNota.findMany({ select: { moduloId: true, colaboradorId: true, aprovado: true } });
+      const resumo = modulos.map((m) => {
+        const alvo = ativos.filter((c) => moduloValePara(m, c.cargo));
+        const ids = new Set(alvo.map((c) => c.id));
+        const doModulo = notas.filter((n) => n.moduloId === m.id && ids.has(n.colaboradorId));
+        const aprovados = new Set(doModulo.filter((n) => n.aprovado).map((n) => n.colaboradorId));
+        const tentaram = new Set(doModulo.map((n) => n.colaboradorId));
+        return {
+          codigo: m.codigo, nome: m.nome, descricao: m.descricao, link: m.link,
+          cargos: Array.isArray(m.cargos) ? m.cargos : [], notaMinima: m.notaMinima,
+          ordem: m.ordem, ativo: m.ativo,
+          alvo: alvo.length, aprovados: aprovados.size, tentaram: tentaram.size,
+          pendentes: alvo.length - tentaram.size,
+          precisaAjuste: m.nome === m.codigo,   // criado automático pela Academia
+        };
+      });
+      return Response.json({ instalado: true, ativo: await estaAtiva(prisma), modulos: resumo });
+    }
+
+    const mod = modulos.find((m) => m.codigo === codigo);
+    if (!mod) return Response.json({ erro: 'Módulo não encontrado.' }, { status: 404 });
+
+    const ativos = await prisma.colaborador.findMany({
+      where: { ativo: true },
+      select: { id: true, nome: true, loja: true, cargo: true, matricula: true },
+      orderBy: { nome: 'asc' },
+    });
+    const alvo = ativos.filter((c) => moduloValePara(mod, c.cargo));
+    const notas = await prisma.treinamentoNota.findMany({ where: { moduloId: mod.id } });
+
+    const linhas = alvo.map((c) => {
+      const r = resumirTentativas(notas.filter((n) => n.colaboradorId === c.id));
+      return {
+        nome: c.nome, loja: c.loja, cargo: c.cargo || '',
+        situacao: !r ? 'Pendente' : r.aprovado ? 'Aprovado' : 'Refazer',
+        ultimaNota: r ? r.ultimaNota : '',
+        melhorNota: r ? r.melhorNota : '',
+        tentativas: r ? r.tentativas : 0,
+        ultimaEm: r ? new Date(r.ultimaEm).toLocaleDateString('pt-BR') : '',
+      };
+    });
+
+    if (params.get('formato') === 'csv') {
+      // montarCsv recebe o cabeçalho e as linhas como listas simples
+      const cabecalho = ['Colaborador', 'Casa', 'Função', 'Situação', 'Última nota', 'Melhor nota', 'Tentativas', 'Última em'];
+      const csv = montarCsv(
+        cabecalho,
+        linhas.map((l) => [l.nome, l.loja, l.cargo, l.situacao, l.ultimaNota, l.melhorNota, l.tentativas, l.ultimaEm])
+      );
+      return new Response(csv, {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="academia-${mod.codigo}.csv"`,
+        },
+      });
+    }
+
+    return Response.json({ instalado: true, modulo: { codigo: mod.codigo, nome: mod.nome }, linhas });
+  } catch (err) {
+    console.error('Erro no painel de treinamentos:', err && err.code);
+    return Response.json({ instalado: false, modulos: [] });
+  }
+}
+
+// Ajusta um módulo (nome, funções que precisam fazer, link, nota de corte).
+async function PATCH(req) {
+  if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
+  if (!temTabelas(prisma)) return Response.json({ erro: 'Treinamentos não instalados.' }, { status: 503 });
+
+  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo } = await req.json();
+  if (!codigo) return Response.json({ erro: 'Faltou o código do módulo.' }, { status: 400 });
+
+  const dados = {};
+  if (typeof nome === 'string' && nome.trim()) dados.nome = nome.trim();
+  if (typeof descricao === 'string') dados.descricao = descricao.trim() || null;
+  if (typeof link === 'string') dados.link = /^https?:\/\//.test(link.trim()) ? link.trim() : null;
+  if (Array.isArray(cargos)) dados.cargos = cargos.map((c) => String(c).trim()).filter(Boolean);
+  if (notaMinima === null || notaMinima === '') dados.notaMinima = null;
+  else if (Number.isFinite(Number(notaMinima))) dados.notaMinima = Number(notaMinima);
+  if (Number.isFinite(Number(ordem))) dados.ordem = Number(ordem);
+  if (typeof ativo === 'boolean') dados.ativo = ativo;
+
+  const r = await prisma.treinamentoModulo.update({ where: { codigo }, data: dados });
+  return Response.json({ ok: true, codigo: r.codigo });
+}
+
+// Liga ou desliga a Academia para os colaboradores.
+async function POST(req) {
+  if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
+  if (!temTabelas(prisma)) return Response.json({ erro: 'Academia não instalada.' }, { status: 503 });
+  const { ativo } = await req.json();
+  const r = await definirAtiva(prisma, !!ativo);
+  if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
+  return Response.json({ ok: true, ativo: r.ativo });
+}
+
+module.exports = { GET, PATCH, POST };
