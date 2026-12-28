@@ -2,6 +2,14 @@
 import { useEffect, useState } from 'react';
 import BotaoVoltar from '../../components/BotaoVoltar';
 
+function Check({ ok, sim, nao }) {
+  return (
+    <div style={{ color: ok ? 'var(--success)' : 'var(--danger)' }}>
+      {ok ? '\u2713' : '\u2717'} {ok ? sim : nao}
+    </div>
+  );
+}
+
 export default function AdminTreinamentos() {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
@@ -16,6 +24,8 @@ export default function AdminTreinamentos() {
   const [curso, setCurso] = useState({ linkCurso: '', abrirDentro: false });
   const [salvandoCurso, setSalvandoCurso] = useState(false);
   const [okCurso, setOkCurso] = useState('');
+  const [diag, setDiag] = useState(null);
+  const [testando, setTestando] = useState(false);
   const [novo, setNovo] = useState({ codigo: '', nome: '', cargos: '', link: '', notaMinima: '', ordem: '', seloCodigo: '' });
 
   async function carregar() {
@@ -67,6 +77,19 @@ export default function AdminTreinamentos() {
       if (j.erro) setErro(j.erro);
       else { setEditando(null); await carregar(); }
     } finally { setSalvando(false); }
+  }
+
+  async function testarIntegracao() {
+    setTestando(true); setDiag(null);
+    try {
+      const r = await fetch('/api/treinamentos-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'diagnostico' }),
+      });
+      setDiag(await r.json());
+    } catch (e) { setDiag({ erro: e.message }); }
+    finally { setTestando(false); }
   }
 
   async function salvarCurso() {
@@ -189,6 +212,38 @@ export default function AdminTreinamentos() {
           </button>
           {okCurso && <span style={{ color: 'var(--success)', fontSize: 13 }}>{okCurso}</span>}
         </div>
+      </div>
+
+      <div className="card">
+        <b>Testar a integração</b>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px' }}>
+          Confere se está tudo de pé do nosso lado. Nenhuma chave é mostrada aqui.
+        </p>
+        <button className="secundario" onClick={testarIntegracao} disabled={testando}>
+          {testando ? 'Testando...' : 'Testar agora'}
+        </button>
+
+        {diag && (diag.erro
+          ? <div className="erro" style={{ marginTop: 10 }}>{diag.erro}</div>
+          : <div style={{ marginTop: 10, fontSize: 14, lineHeight: 1.9 }}>
+              <Check ok={diag.chaveAcademia} sim="Chave da Academia configurada"
+                nao="Falta criar ACADEMIA_API_KEY no Vercel (ou falta o redeploy)" />
+              <Check ok={diag.chavePrincipal} sim="Chave de integração configurada"
+                nao="Falta INTEGRACAO_API_KEY — sem ela o crachá não é gerado" />
+              <Check ok={diag.crachaOk} sim="Crachá sendo gerado e lido corretamente"
+                nao="O crachá não está funcionando" />
+              <Check ok={diag.temLink} sim="Link do curso salvo"
+                nao="Cole o link da Academia no campo acima" />
+              <Check ok={diag.liberada} sim="Academia liberada para a casa"
+                nao="Ainda não liberada — a caixinha não aparece para o colaborador" />
+
+              {diag.chaveAcademia && diag.chavePrincipal && diag.crachaOk && diag.temLink && diag.liberada && (
+                <p style={{ color: 'var(--success)', fontWeight: 600, marginTop: 8 }}>
+                  Está tudo pronto do nosso lado. Se ainda não funcionar, é do lado da Academia.
+                </p>
+              )}
+            </div>
+        )}
       </div>
 
       <div style={{ marginBottom: 12 }}>

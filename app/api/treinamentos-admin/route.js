@@ -121,6 +121,30 @@ async function POST(req) {
   if (!temTabelas(prisma)) return Response.json({ erro: 'Academia não instalada.' }, { status: 503 });
   const corpo = await req.json();
 
+  // Confere se a integração está de pé, sem nunca mostrar o valor de nenhuma chave.
+  if (corpo.acao === 'diagnostico') {
+    const { gerarCracha, lerCracha } = require('../../../lib/academiaToken');
+    const temAcademia = !!process.env.ACADEMIA_API_KEY;
+    const temPrincipal = !!process.env.INTEGRACAO_API_KEY;
+
+    // gera um crachá de mentira e tenta ler de volta: prova que o ciclo inteiro funciona
+    let crachaOk = false;
+    try {
+      const teste = gerarCracha('00000000000');
+      crachaOk = !!teste && lerCracha(teste).cpf === '00000000000';
+    } catch { crachaOk = false; }
+
+    const cfg = await lerConfig(prisma);
+    return Response.json({
+      ok: true,
+      chaveAcademia: temAcademia,
+      chavePrincipal: temPrincipal,
+      crachaOk,
+      temLink: !!cfg.linkCurso,
+      liberada: cfg.ativo,
+    });
+  }
+
   if (corpo.acao === 'curso') {
     const r = await definirCurso(prisma, corpo);
     if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
