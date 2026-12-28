@@ -71,7 +71,7 @@ async function GET(req) {
     const linhas = alvo.map((c) => {
       const r = resumirTentativas(notas.filter((n) => n.colaboradorId === c.id));
       return {
-        nome: c.nome, loja: c.loja, cargo: c.cargo || '',
+        cpf: c.matricula, nome: c.nome, loja: c.loja, cargo: c.cargo || '',
         situacao: !r ? 'Pendente' : r.aprovado ? 'Aprovado' : 'Refazer',
         ultimaNota: r ? r.ultimaNota : '',
         melhorNota: r ? r.melhorNota : '',
@@ -167,6 +167,25 @@ async function POST(req) {
       temLink: !!cfg.linkCurso,
       liberada: cfg.ativo,
     });
+  }
+
+  // Tira (ou devolve) uma pessoa de um módulo. É mais seguro que mandar a lista inteira:
+  // duas pessoas mexendo ao mesmo tempo não apagam o trabalho uma da outra.
+  if (corpo.acao === 'tirar' || corpo.acao === 'devolver') {
+    const cod = String(corpo.codigo || '').trim();
+    const cpf = String(corpo.cpf || '').replace(/\D/g, '');
+    if (!cod || cpf.length !== 11) return Response.json({ erro: 'Faltou o módulo ou o CPF.' }, { status: 400 });
+
+    const mod = await prisma.treinamentoModulo.findUnique({ where: { codigo: cod }, select: { excecoes: true } });
+    if (!mod) return Response.json({ erro: 'Módulo não encontrado.' }, { status: 404 });
+
+    const atuais = (Array.isArray(mod.excecoes) ? mod.excecoes : []).map((c) => String(c).replace(/\D/g, ''));
+    const novas = corpo.acao === 'tirar'
+      ? [...new Set([...atuais, cpf])]
+      : atuais.filter((c) => c !== cpf);
+
+    await prisma.treinamentoModulo.update({ where: { codigo: cod }, data: { excecoes: novas } });
+    return Response.json({ ok: true, excecoes: novas });
   }
 
   if (corpo.acao === 'puxar') {

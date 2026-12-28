@@ -39,6 +39,19 @@ export default function AdminTreinamentos() {
   }
   useEffect(() => { carregar(); }, []);
 
+  async function tirarOuDevolver(codigo, cpf, acao, nome) {
+    if (acao === 'tirar' && !confirm(`Tirar ${nome} deste treinamento?\n\nEla some da trilha e sai da conta de pendentes.`)) return;
+    const r = await fetch('/api/treinamentos-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao, codigo, cpf }),
+    });
+    const j = await r.json();
+    if (j.erro) { setErro(j.erro); return; }
+    await verPessoas(codigo);
+    await carregar();
+  }
+
   async function verPessoas(codigo) {
     if (aberto === codigo) { setAberto(null); setDetalhe(null); return; }
     setAberto(codigo); setDetalhe(null);
@@ -450,7 +463,7 @@ export default function AdminTreinamentos() {
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                       <thead>
                         <tr>
-                          {['Colaborador', 'Casa', 'Função', 'Situação', 'Nota', 'Tent.'].map((h) => (
+                          {['Colaborador', 'Casa', 'Função', 'Situação', 'Nota', 'Tent.', ''].map((h) => (
                             <th key={h} style={{ textAlign: 'left', borderBottom: '1px solid var(--border)', padding: 6 }}>{h}</th>
                           ))}
                         </tr>
@@ -467,11 +480,36 @@ export default function AdminTreinamentos() {
                             }}>{l.situacao}</td>
                             <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.ultimaNota === '' ? '—' : l.ultimaNota}</td>
                             <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>{l.tentativas || '—'}</td>
+                            <td style={{ padding: 6, borderBottom: '1px solid var(--border)' }}>
+                              <button className="secundario" style={{ fontSize: 12, padding: '3px 10px' }}
+                                onClick={() => tirarOuDevolver(m.codigo, l.cpf, 'tirar', l.nome)}>
+                                Tirar
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+
+                  {(detalhe.foraDoModulo || []).length > 0 && (
+                    <div style={{ marginTop: 12, padding: 10, background: 'var(--fundo2, #fafafa)', borderRadius: 8 }}>
+                      <b style={{ fontSize: 13 }}>Tiradas deste treinamento</b>
+                      {detalhe.foraDoModulo.map((p) => (
+                        <div key={p.cpf} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, fontSize: 13 }}>
+                          <span style={{ flex: 1 }}>
+                            {p.nome || `CPF ${p.cpf}`}
+                            {p.loja && <span style={{ color: 'var(--muted)' }}> · {p.loja} · {p.cargo}</span>}
+                            {!p.nome && <span style={{ color: 'var(--muted)' }}> (não está mais ativa)</span>}
+                          </span>
+                          <button className="secundario" style={{ fontSize: 12, padding: '3px 10px' }}
+                            onClick={() => tirarOuDevolver(m.codigo, p.cpf, 'devolver', p.nome || p.cpf)}>
+                            Devolver
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>
