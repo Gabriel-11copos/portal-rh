@@ -46,7 +46,7 @@ function montarCaixinhas(d) {
   for (const base of CAIXINHAS) {
     if (base.id === 'gorjeta' && !(d.gorjeta && d.gorjeta.total > 0)) continue;
     if (base.id === 'escala' && !(d.escala && d.escala.liberada)) continue;
-    if (base.id === 'academia' && !(d.academia && d.academia.ativo && d.academia.total > 0)) continue;
+    if (base.id === 'academia' && !(d.academia && d.academia.ativo && (d.academia.total > 0 || d.academia.temCurso))) continue;
     if (base.id === 'guias' && !(d.guias > 0)) continue;
     if (base.id === 'missoes' && !(d.missoes && d.missoes.total > 0)) continue;
 
@@ -67,7 +67,8 @@ function montarCaixinhas(d) {
     if (c.id === 'academia') {
       const faltam = d.academia.total - d.academia.feitos;
       if (faltam > 0) { c.contador = faltam; c.desc = `${faltam} treinamento${faltam > 1 ? 's' : ''} para fazer`; }
-      else c.desc = 'Trilha concluída';
+      else if (d.academia.total > 0) c.desc = 'Trilha concluída';
+      else c.desc = 'Entre e faça seus treinamentos';   // ainda sem módulo cadastrado, mas o curso já está no ar
     }
     if (c.id === 'missoes') {
       c.contador = d.missoes.novos;
@@ -143,7 +144,7 @@ export default function Inicio() {
         ? { total: mis.missoes.length, disponiveis: mis.missoes.filter((m) => m.estado === 'disponivel').length, novos: mis.novos || 0 }
         : null,
       atualizacao: atu && atu.pendente && atu.campanha ? atu.campanha : null,
-      academia: aca && aca.ativo ? { ativo: true, total: aca.total || 0, feitos: aca.feitos || 0 } : null,
+      academia: aca && aca.ativo ? { ativo: true, total: aca.total || 0, feitos: aca.feitos || 0, temCurso: !!aca.linkCurso } : null,
     }));
     await carregarComunicados();
   }
