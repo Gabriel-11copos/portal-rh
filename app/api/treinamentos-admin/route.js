@@ -1,6 +1,6 @@
 const { prisma } = require('../../../lib/db');
 const { getSessaoRH } = require('../../../lib/auth');
-const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva } = require('../../../lib/treinamentos');
+const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva, criarModulo } = require('../../../lib/treinamentos');
 const { montarCsv } = require('../../../lib/contatos');
 
 // Painel do GGC: os módulos da Academia e quem já fez.
@@ -29,13 +29,18 @@ async function GET(req) {
         return {
           codigo: m.codigo, nome: m.nome, descricao: m.descricao, link: m.link,
           cargos: Array.isArray(m.cargos) ? m.cargos : [], notaMinima: m.notaMinima,
-          ordem: m.ordem, ativo: m.ativo,
+          ordem: m.ordem, ativo: m.ativo, seloCodigo: m.seloCodigo || null,
           alvo: alvo.length, aprovados: aprovados.size, tentaram: tentaram.size,
           pendentes: alvo.length - tentaram.size,
           precisaAjuste: m.nome === m.codigo,   // criado automático pela Academia
         };
       });
-      return Response.json({ instalado: true, ativo: await estaAtiva(prisma), modulos: resumo });
+      // os selos disponíveis, para escolher qual o módulo concede
+      let selos = [];
+      try {
+        selos = (await prisma.selo.findMany({ where: { ativo: true }, orderBy: { nome: 'asc' }, select: { codigo: true, nome: true } })) || [];
+      } catch { selos = []; }
+      return Response.json({ instalado: true, ativo: await estaAtiva(prisma), modulos: resumo, selos });
     }
 
     const mod = modulos.find((m) => m.codigo === codigo);
@@ -88,7 +93,7 @@ async function PATCH(req) {
   if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
   if (!temTabelas(prisma)) return Response.json({ erro: 'Treinamentos não instalados.' }, { status: 503 });
 
-  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo } = await req.json();
+  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo, seloCodigo } = await req.json();
   if (!codigo) return Response.json({ erro: 'Faltou o código do módulo.' }, { status: 400 });
 
   const dados = {};
@@ -100,6 +105,7 @@ async function PATCH(req) {
   else if (Number.isFinite(Number(notaMinima))) dados.notaMinima = Number(notaMinima);
   if (Number.isFinite(Number(ordem))) dados.ordem = Number(ordem);
   if (typeof ativo === 'boolean') dados.ativo = ativo;
+  if (seloCodigo !== undefined) dados.seloCodigo = seloCodigo ? String(seloCodigo).trim() : null;
 
   const r = await prisma.treinamentoModulo.update({ where: { codigo }, data: dados });
   return Response.json({ ok: true, codigo: r.codigo });
@@ -109,8 +115,15 @@ async function PATCH(req) {
 async function POST(req) {
   if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
   if (!temTabelas(prisma)) return Response.json({ erro: 'Academia não instalada.' }, { status: 503 });
-  const { ativo } = await req.json();
-  const r = await definirAtiva(prisma, !!ativo);
+  const corpo = await req.json();
+
+  if (corpo.acao === 'criar') {
+    const r = await criarModulo(prisma, corpo);
+    if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
+    return Response.json({ ok: true, codigo: r.codigo });
+  }
+
+  const r = await definirAtiva(prisma, !!corpo.ativo);
   if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
   return Response.json({ ok: true, ativo: r.ativo });
 }

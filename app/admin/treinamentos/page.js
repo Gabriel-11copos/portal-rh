@@ -11,6 +11,9 @@ export default function AdminTreinamentos() {
   const [form, setForm] = useState({});
   const [salvando, setSalvando] = useState(false);
   const [mudandoChave, setMudandoChave] = useState(false);
+  const [criando, setCriando] = useState(false);
+  const [abrirNovo, setAbrirNovo] = useState(false);
+  const [novo, setNovo] = useState({ codigo: '', nome: '', cargos: '', link: '', notaMinima: '', ordem: '', seloCodigo: '' });
 
   async function carregar() {
     try {
@@ -35,7 +38,7 @@ export default function AdminTreinamentos() {
       nome: m.nome, descricao: m.descricao || '', link: m.link || '',
       cargos: (m.cargos || []).join(', '),
       notaMinima: m.notaMinima == null ? '' : String(m.notaMinima),
-      ordem: String(m.ordem || 0), ativo: m.ativo,
+      ordem: String(m.ordem || 0), ativo: m.ativo, seloCodigo: m.seloCodigo || '',
     });
   }
 
@@ -54,12 +57,36 @@ export default function AdminTreinamentos() {
           notaMinima: form.notaMinima,
           ordem: form.ordem,
           ativo: form.ativo,
+          seloCodigo: form.seloCodigo,
         }),
       });
       const j = await r.json();
       if (j.erro) setErro(j.erro);
       else { setEditando(null); await carregar(); }
     } finally { setSalvando(false); }
+  }
+
+  async function criarNovo() {
+    if (!novo.codigo.trim()) { setErro('Informe o código do módulo.'); return; }
+    setCriando(true); setErro('');
+    try {
+      const r = await fetch('/api/treinamentos-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          acao: 'criar',
+          ...novo,
+          cargos: novo.cargos.split(',').map((c) => c.trim()).filter(Boolean),
+        }),
+      });
+      const j = await r.json();
+      if (j.erro) setErro(j.erro);
+      else {
+        setNovo({ codigo: '', nome: '', cargos: '', link: '', notaMinima: '', ordem: '', seloCodigo: '' });
+        setAbrirNovo(false);
+        await carregar();
+      }
+    } finally { setCriando(false); }
   }
 
   if (erro && !dados) return <div><BotaoVoltar /><h2>Academia Brewteco</h2><div className="erro">{erro}</div></div>;
@@ -119,6 +146,57 @@ export default function AdminTreinamentos() {
         </div>
       </div>
 
+      <div style={{ marginBottom: 12 }}>
+        <button className="secundario" onClick={() => setAbrirNovo((v) => !v)}>
+          {abrirNovo ? 'Fechar' : 'Criar módulo'}
+        </button>
+      </div>
+
+      {abrirNovo && (
+        <div className="card">
+          <b>Novo módulo</b>
+          <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+            Use isto para montar a trilha antes de a Academia mandar nota. O <b>código</b> precisa ser
+            igual ao que a Academia vai enviar — se bater, a nota cai neste módulo em vez de criar um novo.
+          </p>
+
+          <label>Código (como a Academia chama)</label>
+          <input value={novo.codigo} onChange={(e) => setNovo({ ...novo, codigo: e.target.value })} placeholder="NIX" />
+
+          <label>Nome que o colaborador vê</label>
+          <input value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} placeholder="Operação do NIX" />
+
+          <label>Funções que precisam fazer</label>
+          <input value={novo.cargos} onChange={(e) => setNovo({ ...novo, cargos: e.target.value })}
+            placeholder="bartender, garçom — vazio = todo mundo" />
+
+          <label>Link para fazer o treinamento</label>
+          <input value={novo.link} onChange={(e) => setNovo({ ...novo, link: e.target.value })} placeholder="https://..." />
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 110 }}>
+              <label>Nota de corte</label>
+              <input value={novo.notaMinima} onChange={(e) => setNovo({ ...novo, notaMinima: e.target.value })} placeholder="7" />
+            </div>
+            <div style={{ flex: 1, minWidth: 110 }}>
+              <label>Ordem na trilha</label>
+              <input value={novo.ordem} onChange={(e) => setNovo({ ...novo, ordem: e.target.value })} placeholder="1" />
+            </div>
+          </div>
+
+          <label>Selo ao concluir (opcional)</label>
+          <select value={novo.seloCodigo} onChange={(e) => setNovo({ ...novo, seloCodigo: e.target.value })}>
+            <option value="">Nenhum</option>
+            {(dados.selos || []).map((s) => <option key={s.codigo} value={s.codigo}>{s.nome}</option>)}
+          </select>
+
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button onClick={criarNovo} disabled={criando}>{criando ? 'Criando...' : 'Criar módulo'}</button>
+            <button className="secundario" onClick={() => setAbrirNovo(false)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
       {dados.modulos.length === 0 && (
         <div className="card">
           <p>Nenhum módulo ainda. Assim que a Academia mandar a primeira nota, o módulo aparece aqui sozinho.</p>
@@ -135,6 +213,7 @@ export default function AdminTreinamentos() {
               <div style={{ fontSize: 13, color: 'var(--muted)' }}>
                 {m.cargos.length ? `Funções: ${m.cargos.join(', ')}` : 'Vale para todas as funções'}
                 {m.notaMinima != null && ` · nota de corte ${m.notaMinima}`}
+                {m.seloCodigo && ` · dá o selo ${(dados.selos || []).find((s) => s.codigo === m.seloCodigo)?.nome || m.seloCodigo}`}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
@@ -226,6 +305,15 @@ export default function AdminTreinamentos() {
                   <input value={form.ordem} onChange={(e) => setForm({ ...form, ordem: e.target.value })} />
                 </div>
               </div>
+
+              <label>Selo ao concluir (opcional)</label>
+              <select value={form.seloCodigo || ''} onChange={(e) => setForm({ ...form, seloCodigo: e.target.value })}>
+                <option value="">Nenhum</option>
+                {(dados.selos || []).map((s) => <option key={s.codigo} value={s.codigo}>{s.nome}</option>)}
+              </select>
+              <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: -4 }}>
+                Quem for aprovado ganha este selo automaticamente, uma vez só.
+              </p>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <input type="checkbox" checked={!!form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} />
