@@ -54,6 +54,7 @@ export default function AdminTreinamentos() {
       cargos: (m.cargos || []).join(', '),
       notaMinima: m.notaMinima == null ? '' : String(m.notaMinima),
       ordem: String(m.ordem || 0), ativo: m.ativo, seloCodigo: m.seloCodigo || '',
+      prazoDias: m.prazoDias == null ? '' : String(m.prazoDias),
       excecoes: (m.excecoes || []).join(', '),
     });
   }
@@ -75,6 +76,7 @@ export default function AdminTreinamentos() {
           ativo: form.ativo,
           seloCodigo: form.seloCodigo,
           excecoes: form.excecoes,
+          prazoDias: form.prazoDias,
         }),
       });
       const j = await r.json();
@@ -323,6 +325,18 @@ export default function AdminTreinamentos() {
         )}
       </div>
 
+      <div className="card">
+        <b>Acompanhamento</b>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px' }}>
+          Quem está devendo o quê, por casa, por pessoa, por função e por treinamento — com o prazo
+          de cada um. Dá para baixar em Excel para mandar ao gestor.
+        </p>
+        <a href="/admin/treinamentos/relatorio" className="secundario"
+          style={{ textDecoration: 'none', display: 'inline-block', padding: '8px 14px' }}>
+          Abrir o acompanhamento
+        </a>
+      </div>
+
       <div style={{ marginBottom: 12 }}>
         <button className="secundario" onClick={() => setAbrirNovo((v) => !v)}>
           {abrirNovo ? 'Fechar' : 'Criar módulo'}
@@ -354,6 +368,11 @@ export default function AdminTreinamentos() {
             <div style={{ flex: 1, minWidth: 110 }}>
               <label>Nota de corte</label>
               <input value={novo.notaMinima} onChange={(e) => setNovo({ ...novo, notaMinima: e.target.value })} placeholder="7" />
+            </div>
+            <div style={{ flex: 1, minWidth: 110 }}>
+              <label>Prazo (dias)</label>
+              <input value={form.prazoDias || ''} placeholder="30"
+                onChange={(e) => setForm({ ...form, prazoDias: e.target.value })} />
             </div>
             <div style={{ flex: 1, minWidth: 110 }}>
               <label>Ordem na trilha</label>

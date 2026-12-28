@@ -31,6 +31,7 @@ async function GET(req) {
           cargos: Array.isArray(m.cargos) ? m.cargos : [], notaMinima: m.notaMinima,
           ordem: m.ordem, ativo: m.ativo, seloCodigo: m.seloCodigo || null,
           excecoes: Array.isArray(m.excecoes) ? m.excecoes : [],
+          prazoDias: m.prazoDias ?? null, liberadoEm: m.liberadoEm || null,
           alvo: alvo.length, aprovados: aprovados.size, tentaram: tentaram.size,
           pendentes: alvo.length - tentaram.size,
           precisaAjuste: m.nome === m.codigo,   // criado automático pela Academia
@@ -106,7 +107,7 @@ async function PATCH(req) {
   if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
   if (!temTabelas(prisma)) return Response.json({ erro: 'Treinamentos não instalados.' }, { status: 503 });
 
-  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo, seloCodigo, excecoes } = await req.json();
+  const { codigo, nome, descricao, link, cargos, notaMinima, ordem, ativo, seloCodigo, excecoes, prazoDias } = await req.json();
   if (!codigo) return Response.json({ erro: 'Faltou o código do módulo.' }, { status: 400 });
 
   const dados = {};
@@ -117,7 +118,15 @@ async function PATCH(req) {
   if (notaMinima === null || notaMinima === '') dados.notaMinima = null;
   else if (Number.isFinite(Number(notaMinima))) dados.notaMinima = Number(notaMinima);
   if (Number.isFinite(Number(ordem))) dados.ordem = Number(ordem);
-  if (typeof ativo === 'boolean') dados.ativo = ativo;
+  if (typeof ativo === 'boolean') {
+    dados.ativo = ativo;
+    // marca quando o módulo foi ligado: é daqui que conta o prazo de cada pessoa
+    const atual = await prisma.treinamentoModulo.findUnique({ where: { codigo }, select: { liberadoEm: true } });
+    if (ativo && atual && !atual.liberadoEm) dados.liberadoEm = new Date();
+  }
+  if (prazoDias !== undefined) {
+    dados.prazoDias = Number.isFinite(Number(prazoDias)) && String(prazoDias) !== '' ? Number(prazoDias) : null;
+  }
   if (seloCodigo !== undefined) dados.seloCodigo = seloCodigo ? String(seloCodigo).trim() : null;
   if (excecoes !== undefined) {
     // só CPF completo entra; o resto é descartado em silêncio para não travar o salvamento
