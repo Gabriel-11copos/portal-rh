@@ -36,6 +36,24 @@ export default function MinhaAcademia() {
       <NavColaborador />
       <BotaoVoltar />
       <h2>Academia Brewteco</h2>
+      {dados.linkCurso && (
+        <div className="card" style={{ marginBottom: 12 }}>
+          <b>Curso da Academia</b>
+          <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 10px' }}>
+            Conteúdo, aulas e provas ficam aqui.
+          </p>
+          <a
+            href={dados.abrirDentro ? '/treinamentos/curso' : dados.linkCurso}
+            {...(dados.abrirDentro ? {} : { target: '_blank', rel: 'noreferrer' })}
+            style={{
+              display: 'inline-block', background: 'var(--verde)', color: 'white',
+              borderRadius: 20, padding: '9px 18px', fontSize: 14, fontWeight: 600, textDecoration: 'none',
+            }}>
+            Abrir o curso
+          </a>
+        </div>
+      )}
+
       <div className="card">
           {!dados.instalado || !dados.ativo || itens.length === 0 ? (
             <p style={{ color: 'var(--muted)' }}>
@@ -80,7 +98,9 @@ export default function MinhaAcademia() {
                     )}
 
                     {i.link && i.situacao !== 'aprovado' && (
-                      <a href={i.link} target="_blank" rel="noreferrer"
+                      <a
+                        href={dados.abrirDentro ? `/treinamentos/curso?modulo=${encodeURIComponent(i.codigo)}` : i.link}
+                        {...(dados.abrirDentro ? {} : { target: '_blank', rel: 'noreferrer' })}
                         style={{
                           display: 'inline-block', marginTop: 8, background: 'var(--verde)', color: 'white',
                           borderRadius: 20, padding: '8px 16px', fontSize: 14, fontWeight: 600, textDecoration: 'none',

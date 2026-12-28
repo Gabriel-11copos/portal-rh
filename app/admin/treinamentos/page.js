@@ -13,6 +13,9 @@ export default function AdminTreinamentos() {
   const [mudandoChave, setMudandoChave] = useState(false);
   const [criando, setCriando] = useState(false);
   const [abrirNovo, setAbrirNovo] = useState(false);
+  const [curso, setCurso] = useState({ linkCurso: '', abrirDentro: false });
+  const [salvandoCurso, setSalvandoCurso] = useState(false);
+  const [okCurso, setOkCurso] = useState('');
   const [novo, setNovo] = useState({ codigo: '', nome: '', cargos: '', link: '', notaMinima: '', ordem: '', seloCodigo: '' });
 
   async function carregar() {
@@ -64,6 +67,20 @@ export default function AdminTreinamentos() {
       if (j.erro) setErro(j.erro);
       else { setEditando(null); await carregar(); }
     } finally { setSalvando(false); }
+  }
+
+  async function salvarCurso() {
+    setSalvandoCurso(true); setErro(''); setOkCurso('');
+    try {
+      const r = await fetch('/api/treinamentos-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'curso', ...curso }),
+      });
+      const j = await r.json();
+      if (j.erro) setErro(j.erro);
+      else { setOkCurso('Link salvo.'); await carregar(); setTimeout(() => setOkCurso(''), 3000); }
+    } finally { setSalvandoCurso(false); }
   }
 
   async function criarNovo() {
@@ -143,6 +160,34 @@ export default function AdminTreinamentos() {
           >
             {mudandoChave ? 'Aguarde...' : dados.ativo ? 'Desligar' : 'Liberar para a casa'}
           </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <b>Link do curso</b>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px' }}>
+          O endereço da Academia. Aparece como um botão na trilha do colaborador, e ele chega lá
+          já identificado — não precisa digitar o CPF de novo.
+        </p>
+
+        <input value={curso.linkCurso} placeholder="https://script.google.com/macros/s/.../exec"
+          onChange={(e) => setCurso({ ...curso, linkCurso: e.target.value })} />
+
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <input type="checkbox" checked={curso.abrirDentro}
+            onChange={(e) => setCurso({ ...curso, abrirDentro: e.target.checked })} />
+          Abrir dentro do portal, sem sair da tela
+        </label>
+        <p style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 0 26px' }}>
+          Para isto funcionar, a Academia precisa permitir ser aberta por dentro de outro site.
+          Se ficar em branco, desmarque aqui que ela volta a abrir em uma aba nova.
+        </p>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+          <button onClick={salvarCurso} disabled={salvandoCurso}>
+            {salvandoCurso ? 'Salvando...' : 'Salvar link'}
+          </button>
+          {okCurso && <span style={{ color: 'var(--success)', fontSize: 13 }}>{okCurso}</span>}
         </div>
       </div>
 

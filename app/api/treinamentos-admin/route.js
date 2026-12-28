@@ -1,6 +1,6 @@
 const { prisma } = require('../../../lib/db');
 const { getSessaoRH } = require('../../../lib/auth');
-const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva, criarModulo } = require('../../../lib/treinamentos');
+const { temTabelas, moduloValePara, resumirTentativas, estaAtiva, definirAtiva, criarModulo, lerConfig, definirCurso } = require('../../../lib/treinamentos');
 const { montarCsv } = require('../../../lib/contatos');
 
 // Painel do GGC: os módulos da Academia e quem já fez.
@@ -40,7 +40,11 @@ async function GET(req) {
       try {
         selos = (await prisma.selo.findMany({ where: { ativo: true }, orderBy: { nome: 'asc' }, select: { codigo: true, nome: true } })) || [];
       } catch { selos = []; }
-      return Response.json({ instalado: true, ativo: await estaAtiva(prisma), modulos: resumo, selos });
+      const cfg = await lerConfig(prisma);
+      return Response.json({
+        instalado: true, ativo: cfg.ativo, modulos: resumo, selos,
+        linkCurso: cfg.linkCurso, abrirDentro: cfg.abrirDentro,
+      });
     }
 
     const mod = modulos.find((m) => m.codigo === codigo);
@@ -116,6 +120,12 @@ async function POST(req) {
   if (!getSessaoRH()) return Response.json({ erro: 'Não autenticado.' }, { status: 401 });
   if (!temTabelas(prisma)) return Response.json({ erro: 'Academia não instalada.' }, { status: 503 });
   const corpo = await req.json();
+
+  if (corpo.acao === 'curso') {
+    const r = await definirCurso(prisma, corpo);
+    if (!r.ok) return Response.json({ erro: r.erro }, { status: 400 });
+    return Response.json({ ok: true, linkCurso: r.linkCurso, abrirDentro: r.abrirDentro });
+  }
 
   if (corpo.acao === 'criar') {
     const r = await criarModulo(prisma, corpo);
