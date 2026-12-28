@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import UploadAnexo from '../../components/UploadAnexo';
 import BotaoVoltar from '../../components/BotaoVoltar';
+import VideoComunicado, { previewDeVideo } from '../../components/VideoComunicado';
 
 // tira acento, deixa minúsculo e junta espaços — pra comparar nomes sem tropeçar em acento/maiúscula
 function normaliza(s) {
@@ -267,12 +268,32 @@ export default function EnviarComunicado() {
 
         {tipo === 'video' && (
           <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, marginBottom: 12, background: 'var(--verde-pastel, #f6f6f6)' }}>
-            <p style={{ fontSize: 13, marginTop: 0 }}>O vídeo <b>abre sozinho</b> quando o colaborador entra no portal. Suba o arquivo (MP4 de preferência).</p>
+            <p style={{ fontSize: 13, marginTop: 0 }}>O vídeo <b>abre sozinho</b> quando o colaborador entra no portal.</p>
+
+            <label style={{ fontSize: 13 }}>Cole o link do YouTube ou do Google Drive</label>
+            <input
+              value={videoUrl}
+              onChange={(e) => { setVideoUrl(e.target.value); setVideoNome(''); }}
+              placeholder="https://youtu.be/..."
+            />
+
+            <p style={{ fontSize: 12, color: 'var(--muted)', margin: '8px 0 4px' }}>ou suba o arquivo (MP4 de preferência):</p>
             <UploadAnexo
               label="Vídeo do comunicado"
               onUploaded={(a) => { setVideoUrl(a.link); setVideoNome(a.nomeArquivo); }}
             />
-            {videoUrl && <div style={{ fontSize: 13, color: 'var(--success)' }}>✓ Vídeo pronto: {videoNome}</div>}
+
+            {videoUrl && (previewDeVideo(videoUrl)
+              ? <div style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 13, color: 'var(--success)' }}>
+                    ✓ Vídeo pronto{videoNome ? `: ${videoNome}` : ''} — veja como vai aparecer:
+                  </div>
+                  <div style={{ maxWidth: 360 }}><VideoComunicado link={videoUrl} /></div>
+                </div>
+              : <div style={{ fontSize: 13, color: 'var(--danger)', marginTop: 6 }}>
+                  Não reconheci esse link. Use um endereço do YouTube ou do Google Drive.
+                </div>
+            )}
           </div>
         )}
 

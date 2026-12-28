@@ -7,15 +7,37 @@
 // Observação: o navegador (principalmente no celular) não deixa o vídeo começar com som
 // sozinho. A pessoa dá um toque no play — isso é uma trava do navegador, não do portal.
 
-export function previewDoDrive(link) {
-  const s = String(link || '');
-  // pega o código do arquivo em qualquer formato de link do Drive (.../d/CODIGO/... ou ?id=CODIGO)
-  const m = s.match(/\/d\/([A-Za-z0-9_-]{10,})/) || s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
-  return m ? `https://drive.google.com/file/d/${m[1]}/preview` : null;
+// Aceita link do Google Drive e do YouTube, em qualquer um dos formatos que as duas usam.
+export function previewDeVideo(link) {
+  const s = String(link || '').trim();
+  if (!s) return null;
+
+  // --- YouTube ---
+  // youtu.be/ID · youtube.com/watch?v=ID · /embed/ID · /shorts/ID · /live/ID
+  const yt =
+    s.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ||
+    s.match(/[?&]v=([A-Za-z0-9_-]{11})/) ||
+    s.match(/youtube\.com\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
+  if (yt && /youtu\.?be/.test(s)) {
+    // nocookie: não deixa rastro de publicidade no navegador do colaborador antes de ele dar play
+    return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`;
+  }
+
+  // --- Google Drive ---
+  // .../d/CODIGO/... ou ?id=CODIGO
+  const dr = s.match(/\/d\/([A-Za-z0-9_-]{10,})/) || s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (dr && /drive\.google|docs\.google/.test(s)) {
+    return `https://drive.google.com/file/d/${dr[1]}/preview`;
+  }
+
+  return null;
 }
 
+// nome antigo, mantido para não quebrar nada que ainda chame assim
+export const previewDoDrive = previewDeVideo;
+
 export default function VideoComunicado({ link }) {
-  const src = previewDoDrive(link);
+  const src = previewDeVideo(link);
   if (!src) return null;
   return (
     <div
