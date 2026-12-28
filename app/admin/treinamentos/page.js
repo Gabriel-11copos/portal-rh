@@ -214,6 +214,17 @@ export default function AdminTreinamentos() {
         </div>
       </div>
 
+      {(dados.modulos || []).some((m) => !m.ativo) && (
+        <div className="card" style={{ borderLeft: '4px solid var(--warning)' }}>
+          <b>Tem módulo esperando você</b>
+          <p style={{ fontSize: 13, margin: '4px 0 0' }}>
+            {(dados.modulos || []).filter((m) => !m.ativo).map((m) => m.nome || m.codigo).join(', ')}
+            {' '}— está desligado, então não aparece para ninguém. Se chegou da Academia,
+            ajuste o nome e as <b>funções</b> antes de ligar: módulo sem função vale para a casa inteira.
+          </p>
+        </div>
+      )}
+
       <div className="card">
         <b>Testar a integração</b>
         <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 8px' }}>
